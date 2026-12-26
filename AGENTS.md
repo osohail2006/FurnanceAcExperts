@@ -15,7 +15,8 @@ Next.js 14 (App Router, server actions) · React 18 · TypeScript · plain CSS (
 
 ## Structure
 ```
-src/app/layout.tsx, login/     root layout, login page
+src/app/layout.tsx, login/     root layout (loads the Plus Jakarta Sans font with next/font), login page
+src/app/(app)/loading.tsx     skeleton shown while any signed-in page loads
 src/app/(app)/                 all signed-in pages (the folder name is not in the URL); layout.tsx = Sidebar + page + Footer
   page.tsx                     Overview: AdminOverview or StaffOverview depending on role
   customers/ jobs/ appointments/ inventory/     both roles (stock without prices for data entry)
@@ -56,7 +57,9 @@ Pages, components and actions should not need changes.
 ## Status
 Working with dummy data: login and two roles, overview with date ranges, customers with service history, jobs with equipment used, invoices (tax, print/PDF, partial and full payments, dues, overdue, cancel), appointments (week board, technician availability), technicians, stock, expenses, equipment profit, search.
 Serverless-safe login fallback added for read-only/deployment filesystems; authentication uses signed stateless cookies.
+Workflow guards added: invoices only for Completed jobs; invoiced jobs can't change status; linked appointments are edited from the job and stay in step with it; jobs from appointments must match and can't use cancelled appointments; payment and expense dates checked; stock removal needs no buy price.
 Checked in Chrome with an automated run of the main flows as both roles, plus phone width.
+Speed and look pass: Plus Jakarta Sans is loaded and self-hosted with `next/font/google` (no extra package). Signed-in pages show a light loading skeleton, `staleTimes.dynamic = 60` keeps visited pages for 60 seconds, table filtering is deferred and memoised, the JSON save is compact, and the monthly report reads the data in one pass. Buttons, nav links, cards and table rows have short CSS transitions; motion turns off with `prefers-reduced-motion`. `npx tsc --noEmit` and `npm run build` passed. The login page and font CSS were checked on a production server; the signed-in pages were not viewed in a browser. Workflow guard changes checked with `npx tsc --noEmit` only.
 
 ## To do
 Real database · Set `SESSION_SECRET` in the Vercel environment · User management and password change (users exist only in the seed) · Login attempt limit · Upgrade Next.js from 14.2.5 before hosting (security fixes) · Automatic Google Calendar sync · Email invoices · Maintenance plans · Technician phone view with checklist and signature · CSV/Excel import.
@@ -75,3 +78,10 @@ Real database · Set `SESSION_SECRET` in the Vercel environment · User manageme
 - Overview follows the client's `src/app/dashboard.png`; Customers follows `src/app/customers.png`. The customer detail panel opens on row click; "Appliances at site" is left out on request.
 - Profit page: the in-stock table shows expected profit = (sell − buy) × quantity and hides items with 0 stock; sold equipment has its own table with actual profit.
 - The donut background circle needs `fill:none`; without it the centre fills black and hides the total.
+- One font for the whole app: Plus Jakarta Sans, loaded by `next/font/google` and exposed as `--font-sans` on `<html>`. It is self-hosted at build time, so there is no runtime request to Google. Do not add a second font; it would add load.
+- Navigation speed: `src/app/(app)/loading.tsx` gives instant feedback and lets Next prefetch the loading state. `experimental.staleTimes.dynamic` is 60 seconds so going back to a tab is instant. Server actions still call `revalidatePath("/", "layout")`, which clears this cache after every edit.
+- Motion is CSS only, on opacity, transform, colour and shadow, with short durations. No animation library and no layout animations. `prefers-reduced-motion` turns them off.
+- Only Completed jobs can be invoiced. A job with an active invoice can't be edited or change status; cancel the invoice first. The job page hides the status form and the invoice button until the job is Completed.
+- A job created from an appointment must have the same customer and technician, and the appointment must not be cancelled. A linked appointment is changed only from its job; edits to the job update the appointment's details, date and status, and check for technician clashes.
+- Payment dates can't be in the future or before the invoice issue date. Expense dates can't be in the future.
+- Removing stock units doesn't need a buy price. The price is used only when adding units.

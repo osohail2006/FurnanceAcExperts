@@ -41,6 +41,17 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: {
   if (!job) notFound();
   const existing = await getJobInvoice(job.id);
   if (existing) redirect(`/invoices/${existing.id}`);
+  if (job.status !== "Completed") {
+    return (
+      <>
+        <PageHeader eyebrow="BILLING" title="New invoice" subtitle={`${customer(job.customerId)} · ${job.service} · ${job.id}`} />
+        <div className="cd narrow">
+          <p>{job.status === "Cancelled" ? "Cancelled jobs can't be invoiced." : `This job is ${job.status.toLowerCase()}. Complete the job before you generate its invoice.`}</p>
+          <Link className="btn ghost" href={`/jobs/${job.id}`}>Back to job {job.id}</Link>
+        </div>
+      </>
+    );
+  }
   const equipment = await listEquipment();
   const today = getToday();
   const lines = [

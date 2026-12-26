@@ -39,7 +39,7 @@ export default async function ExpensesPage() {
           <h3>Add expense</h3>
           <p className="sub small">Don&apos;t add stock purchases here. They count when the item is sold.</p>
           <ActionForm action={addExpense} submit="Add expense">
-            <Field label="Date"><input name="date" type="date" required defaultValue={today} /></Field>
+            <Field label="Date"><input name="date" type="date" max={today} required defaultValue={today} /></Field>
             <Field label="Amount ($)"><input name="amount" type="number" min="0.01" step="0.01" required /></Field>
             <Field label="Category" wide><select name="category"><Options values={EXPENSE_CATEGORIES} /></select></Field>
             <Field label="Description" wide><input name="description" required maxLength={200} /></Field>

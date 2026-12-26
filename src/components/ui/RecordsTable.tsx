@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import DataTable, { type Column, type Sort } from "@/components/ui/DataTable";
 
 type Props<T> = {
@@ -23,22 +23,26 @@ export default function RecordsTable<T>({ rows, columns, search, placeholder, pi
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const [sort, setSort] = useState<Sort | null>(initialSort ?? null);
 
-  const q = query.trim().toLowerCase();
-  const shown = rows.filter(
-    (r) =>
-      (!pills || pill === "All" || pills.value(r) === pill) &&
-      selects.every((s) => !chosen[s.label] || s.value(r) === chosen[s.label]) &&
-      (!q || search(r).toLowerCase().includes(q)),
-  );
-  const by = sort && columns.find((c) => c.header === sort.header)?.sort;
-  if (by) {
-    shown.sort((a, b) => {
-      const x = by(a), y = by(b);
-      const order = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true });
-      return sort.desc ? -order : order;
-    });
-  }
-  const options = useMemo(() => selects.map((s) => Array.from(new Set(rows.map(s.value))).sort()), [rows]); // eslint-disable-line react-hooks/exhaustive-deps
+  const deferredQuery = useDeferredValue(query);
+  const q = deferredQuery.trim().toLowerCase();
+  const shown = useMemo(() => {
+    const list = rows.filter(
+      (r) =>
+        (!pills || pill === "All" || pills.value(r) === pill) &&
+        selects.every((s) => !chosen[s.label] || s.value(r) === chosen[s.label]) &&
+        (!q || search(r).toLowerCase().includes(q)),
+    );
+    const by = sort && columns.find((c) => c.header === sort.header)?.sort;
+    if (by) {
+      list.sort((a, b) => {
+        const x = by(a), y = by(b);
+        const order = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true });
+        return sort.desc ? -order : order;
+      });
+    }
+    return list;
+  }, [rows, pill, chosen, q, selects, columns, sort, pills, search]);
+  const options = useMemo(() => selects.map((s) => Array.from(new Set(rows.map(s.value))).sort()), [rows, selects]);
 
   return (
     <>

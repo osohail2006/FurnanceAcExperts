@@ -17,7 +17,13 @@ export default async function EditAppointmentPage({ params }: { params: { id: st
         {appointment.jobId ? <Link className="btn ghost" href={`/jobs/${appointment.jobId}`}>View job {appointment.jobId}</Link>
           : appointment.status !== "Cancelled" && <Link className="btn ghost" href={`/jobs/new?appointment=${appointment.id}`}>Create job</Link>}
       </PageHeader>
-      <div className="cd narrow"><AppointmentForm {...await appointmentFormOptions(appointment.technicianId)} values={appointment} /></div>
+      {appointment.jobId ? (
+        <div className="cd narrow">
+          <p>This appointment is linked to job <Link className="link" href={`/jobs/${appointment.jobId}`}>{appointment.jobId}</Link>. Change its details and status from the job.</p>
+        </div>
+      ) : (
+        <div className="cd narrow"><AppointmentForm {...await appointmentFormOptions(appointment.technicianId)} values={appointment} /></div>
+      )}
     </>
   );
 }

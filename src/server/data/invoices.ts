@@ -1,5 +1,6 @@
 import "server-only";
 import { invoiceTotals, lineTotals } from "@/lib/billing";
+import { today } from "@/lib/dates";
 import { money } from "@/lib/format";
 import { UserError } from "@/server/errors";
 import { nextId, read, transaction, type Db } from "@/server/store";
@@ -22,6 +23,7 @@ export const createInvoice = (input: InvoiceInput) =>
   transaction((db) => {
     const job = db.jobs.find((j) => j.id === input.jobId);
     if (!job || job.status === "Cancelled") throw new UserError("Choose a job that isn't cancelled.");
+    if (job.status !== "Completed") throw new UserError("Complete the job before you generate its invoice.");
     const existing = db.invoices.find((i) => i.jobId === job.id && !i.cancelled);
     if (existing) throw new UserError(`This job is already on invoice ${existing.id}.`);
     if (input.dueDate < input.issueDate) throw new UserError("The due date can't be before the issue date.");
@@ -44,6 +46,8 @@ export const addPayment = (id: string, payment: Omit<Payment, "id">) =>
   transaction((db) => {
     const invoice = find(db, id);
     if (invoice.cancelled) throw new UserError("This invoice is cancelled.");
+    if (payment.date > today()) throw new UserError("The payment date can't be in the future.");
+    if (payment.date < invoice.issueDate) throw new UserError(`The payment date can't be before the issue date (${invoice.issueDate}).`);
     const { balance } = invoiceTotals(invoice);
     if (payment.amount > balance) throw new UserError(`Only ${money(balance)} is still owed on this invoice.`);
     invoice.payments.push({ id: nextId(db, "P"), ...payment });

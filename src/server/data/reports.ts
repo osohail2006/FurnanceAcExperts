@@ -28,13 +28,17 @@ export async function periodSummary(from: string, to: string) {
 }
 
 export async function monthlyPerformance(today: string, months = 6) {
+  const db = await read();
   const starts = Array.from({ length: months }, (_, i) => monthStart(addMonths(today, i - months + 1)));
-  return Promise.all(
-    starts.map(async (month) => {
-      const { revenue, expenses } = await periodSummary(month, monthEnd(month));
-      return { month, revenue, expenses };
-    }),
-  );
+  return starts.map((month) => {
+    const end = monthEnd(month);
+    const within = (date: string) => date >= month && date <= end;
+    const totals = db.invoices.filter((i) => !i.cancelled && within(i.issueDate)).map(invoiceTotals);
+    const revenue = sum(totals, (t) => t.subtotal);
+    const equipmentCost = sum(totals, (t) => t.cost);
+    const running = sum(db.expenses.filter((e) => within(e.date)), (e) => e.amount);
+    return { month, revenue, expenses: round2(equipmentCost + running) };
+  });
 }
 
 /** Everything still owed, largest first. */

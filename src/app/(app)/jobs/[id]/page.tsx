@@ -50,9 +50,11 @@ export default async function JobPage({ params }: { params: { id: string } }) {
         <div className="stack">
           <div className="cd">
             <h3>Update status</h3>
-            <ActionForm key={job.status} action={changeJobStatus} submit="Update" hidden={{ id: job.id }}>
-              <Field label="Status" wide><select name="status" defaultValue={job.status}><Options values={JOB_STATUSES} /></select></Field>
-            </ActionForm>
+            {invoice ? <p className="sub small">This job is on invoice {invoice.id}. Cancel the invoice to change its status.</p> : (
+              <ActionForm key={job.status} action={changeJobStatus} submit="Update" hidden={{ id: job.id }}>
+                <Field label="Status" wide><select name="status" defaultValue={job.status}><Options values={JOB_STATUSES} /></select></Field>
+              </ActionForm>
+            )}
           </div>
           {can(user.role, "finance") && (
             <div className="cd">
@@ -64,7 +66,9 @@ export default async function JobPage({ params }: { params: { id: string } }) {
                   <div className="d-row"><span>Total</span><b>{money(invoiceTotals(invoice).total)}</b></div>
                   <div className="d-row"><span>Remaining</span><b>{money(invoiceTotals(invoice).balance)}</b></div>
                 </>
-              ) : job.status === "Cancelled" ? <p className="sub small">Cancelled jobs can&apos;t be invoiced.</p> : (
+              ) : job.status === "Cancelled" ? <p className="sub small">Cancelled jobs can&apos;t be invoiced.</p> : job.status !== "Completed" ? (
+                <p className="sub small">Complete the job before you generate its invoice.</p>
+              ) : (
                 <>
                   <p className="sub small">Not invoiced yet.</p>
                   <Link className="btn" href={`/invoices/new?job=${job.id}`}>Generate invoice</Link>

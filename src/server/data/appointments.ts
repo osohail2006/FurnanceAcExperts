@@ -28,6 +28,7 @@ export const updateAppointment = (id: string, input: AppointmentInput) =>
   transaction((db) => {
     const appointment = db.appointments.find((a) => a.id === id);
     if (!appointment) throw new UserError("This appointment no longer exists.");
+    if (appointment.jobId) throw new UserError(`This appointment is linked to job ${appointment.jobId}. Change it from the job.`);
     check(db, input, appointment);
     Object.assign(appointment, input);
   });

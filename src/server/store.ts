@@ -32,7 +32,7 @@ const FILE = process.env.VERCEL
 const g = globalThis as typeof globalThis & { __db?: Promise<Db>; __queue?: Promise<unknown> };
 
 async function save(db: Db) {
-  const json = JSON.stringify(db, null, 1);
+  const json = JSON.stringify(db);
   try {
     await mkdir(path.dirname(FILE), { recursive: true });
     try {

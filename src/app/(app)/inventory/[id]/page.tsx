@@ -21,7 +21,7 @@ export default async function EquipmentPage({ params }: { params: { id: string }
           <h3>Restock</h3>
           <ActionForm action={changeStock} submit="Update stock" hidden={{ id: item.id }}>
             <Field label="Units" hint="Negative to remove, e.g. -1 for a damaged unit"><input name="units" type="number" step="1" min={-item.quantity} required /></Field>
-            <Field label="Price paid per unit ($)" hint="Averaged with the units you already have"><input name="buyPrice" type="number" min="0" step="0.01" required defaultValue={item.buyPrice} /></Field>
+            <Field label="Price paid per unit ($)" hint="Averaged with the units you already have. Only needed when adding units."><input name="buyPrice" type="number" min="0" step="0.01" defaultValue={item.buyPrice} /></Field>
           </ActionForm>
         </div>
       </div>

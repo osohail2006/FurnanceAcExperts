@@ -23,7 +23,8 @@ export async function changeStock(_: FormState, fd: FormData): Promise<FormState
   return run("manage", async () => {
     const units = number(fd, "units", "Units", { min: -99999, max: 99999, integer: true });
     if (!units) throw new UserError("Enter how many units to add or remove.");
-    await adjustStock(text(fd, "id", "Item"), units, number(fd, "buyPrice", "Price paid"));
+    const buyPrice = units > 0 ? number(fd, "buyPrice", "Price paid") : 0;
+    await adjustStock(text(fd, "id", "Item"), units, buyPrice);
     return "/inventory";
   });
 }
