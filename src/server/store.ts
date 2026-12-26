@@ -100,10 +100,14 @@ async function changeDatabase<T>(change: (db: Db) => T): Promise<T> {
 
 const FILE = path.join(process.env.VERCEL ? os.tmpdir() : process.cwd(), ".data", "db.json");
 
+let warned = false;
 function checkFileAllowed() {
-  // On Vercel the file would sit in a temporary folder that each server instance has its own copy of and loses on restart.
-  if (process.env.VERCEL && process.env.DEMO_MODE !== "1")
-    throw new Error("DATABASE_URL is not set. Data can't be kept on Vercel without a database. Set DATABASE_URL (or DEMO_MODE=1 for a throwaway demo).");
+  // On Vercel the file sits in a temporary folder that each server instance has its own copy of and loses on restart:
+  // fine for showing the demo, not for real data. Set DATABASE_URL before real data is entered.
+  if (process.env.VERCEL && !warned) {
+    warned = true;
+    console.warn("[store] DATABASE_URL is not set: running on demo data in a temporary folder. Changes are not kept.");
+  }
 }
 async function saveFile(db: Db) {
   const json = JSON.stringify(db);

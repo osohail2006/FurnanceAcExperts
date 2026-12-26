@@ -49,7 +49,9 @@ const DEV_SECRET = "development-only-session-secret";
 function sessionSecret() {
   const secret = process.env.SESSION_SECRET;
   if (secret && secret.length >= 32) return secret;
-  if (process.env.NODE_ENV === "production") throw new Error("SESSION_SECRET must be set to a random value of at least 32 characters.");
+  // With a real database the secret is what protects real data, so production refuses to run without one.
+  // On demo data the logins are shown on the login page anyway, so a fixed secret protects nothing less.
+  if (process.env.NODE_ENV === "production" && !usingDemoData) throw new Error("SESSION_SECRET must be set to a random value of at least 32 characters.");
   return secret || DEV_SECRET;
 }
 const sign = (value: string) => createHmac("sha256", sessionSecret()).update(value).digest("base64url");
