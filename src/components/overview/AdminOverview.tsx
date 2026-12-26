@@ -2,6 +2,7 @@ import Link from "next/link";
 import TopBar from "@/components/overview/TopBar";
 import UpcomingTable from "@/components/overview/UpcomingTable";
 import KpiCard from "@/components/ui/KpiCard";
+import KpiRow from "@/components/ui/KpiRow";
 import RevenueExpenseChart from "@/components/ui/RevenueExpenseChart";
 import ServiceMixDonut from "@/components/ui/ServiceMixDonut";
 import { sum } from "@/lib/billing";
@@ -49,7 +50,7 @@ export default async function AdminOverview({ params }: { params: { range?: stri
         <Link className="btn" href="/jobs/new">+ New Job</Link>
       </div>
 
-      <div className="kp kp4">
+      <KpiRow className="kp4">
         <KpiCard white label="Profit" value={money(now.profit)} delta={signed(profitChange, money(Math.abs(profitChange)))} down={profitChange < 0}
           icon={icon(<path d="M4 19V5m0 14h16M8 15l4-4 3 3 5-6" />)}>
           <div className="k-compare">
@@ -79,7 +80,7 @@ export default async function AdminOverview({ params }: { params: { range?: stri
             ))}
           </div>
         </KpiCard>
-      </div>
+      </KpiRow>
 
       <div className="row2 dash-row">
         <div className="cd">

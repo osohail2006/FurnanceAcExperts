@@ -79,19 +79,31 @@ export async function stockSummary() {
   };
 }
 
-/** Units and profit per model from invoices, at the prices actually charged. */
+/** One row per unit sold on an active invoice, with its serial number and the profit on it. Newest first. */
 export async function soldEquipment() {
   const db = await read();
-  const models = new Map(db.equipment.map((e) => [e.id, e.model.trim() || "No model #"]));
-  const sold = new Map<string, { model: string; units: number; revenue: number; cost: number }>();
-  for (const line of db.invoices.filter((i) => !i.cancelled).flatMap((i) => i.lines)) {
-    if (!line.equipmentId) continue;
-    const model = models.get(line.equipmentId) ?? line.description.split(" · ")[0];
-    const row = sold.get(model) ?? { model, units: 0, revenue: 0, cost: 0 };
-    row.units += line.quantity;
-    row.revenue = round2(row.revenue + line.quantity * line.unitPrice);
-    row.cost = round2(row.cost + line.quantity * line.unitCost);
-    sold.set(model, row);
+  const units = new Map(db.equipment.map((e) => [e.id, e]));
+  const customers = new Map(db.customers.map((c) => [c.id, c.name]));
+  const rows: { unitId: string; model: string; serial: string; invoiceId: string; customer: string; date: string; units: number; cost: number; revenue: number; profit: number }[] = [];
+  for (const invoice of db.invoices.filter((i) => !i.cancelled)) {
+    for (const line of invoice.lines) {
+      if (!line.equipmentId) continue;
+      const unit = units.get(line.equipmentId);
+      const cost = round2(line.quantity * line.unitCost);
+      const revenue = round2(line.quantity * line.unitPrice);
+      rows.push({
+        unitId: line.equipmentId,
+        model: unit?.model.trim() || line.description.split(" · ")[0] || "No model #",
+        serial: unit?.serial || "",
+        invoiceId: invoice.id,
+        customer: customers.get(invoice.customerId) ?? "",
+        date: invoice.issueDate,
+        units: line.quantity,
+        cost,
+        revenue,
+        profit: round2(revenue - cost),
+      });
+    }
   }
-  return Array.from(sold.values(), (r) => ({ ...r, profit: round2(r.revenue - r.cost) })).sort((a, b) => b.profit - a.profit);
+  return rows.sort((a, b) => b.date.localeCompare(a.date) || a.model.localeCompare(b.model, undefined, { numeric: true }));
 }

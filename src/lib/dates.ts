@@ -29,6 +29,8 @@ export const weekStart = (date: string) => addDays(date, -((utc(date).getUTCDay(
 
 export const formatMonth = (date: string) => `${MONTHS[+date.slice(5, 7) - 1]} ${date.slice(0, 4)}`;
 export const formatDate = (date: string) => `${MONTHS[+date.slice(5, 7) - 1]} ${+date.slice(8, 10)}, ${date.slice(0, 4)}`;
+/** Compact M/D/YY, as in the client's sheets; used in wide tables. */
+export const formatShortDate = (date: string) => `${+date.slice(5, 7)}/${+date.slice(8, 10)}/${date.slice(2, 4)}`;
 export const formatDay = (date: string) => `${DAYS[utc(date).getUTCDay()]} ${MONTHS[+date.slice(5, 7) - 1]} ${+date.slice(8, 10)}`;
 export const formatTime = (dt: string) => {
   const h = +dt.slice(11, 13);

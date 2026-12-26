@@ -35,7 +35,7 @@ src/server/form.ts, errors.ts  form validation; UserError = message shown on the
 src/data/seed.ts               demoData() (demo file) and startingData() (new database: admin from env)
 src/lib/                       pure helpers: billing (invoice maths), equipment (unit status, warranty), csv (sheet, date and money parsing), dates, schedule (clashes), permissions, status, format, range, calendar, names
 src/config/                    business.ts (contact details, tax, payment terms, time zone), nav.ts (menu)
-src/components/ui/             DataTable, RecordsTable (search + filters + sorting), KpiCard + CountUp, StatusPill, charts, PrintButton
+src/components/ui/             DataTable, RecordsTable (search + filters + sorting), KpiCard + CountUp + KpiRow (expand button for a row of cards), StatusPill, charts, PrintButton
 src/components/forms/          ActionForm (form + error/notice + saving/saved state), Field, Options, ImportForm
 src/components/<area>/         views and forms for each area
 src/types/index.ts             shared types and option lists
@@ -76,7 +76,12 @@ Set `SESSION_SECRET`, `DATABASE_URL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` (and `B
 - Imports: CSV upload or rows pasted from Excel (tab-separated). Columns are matched by heading (case, spaces and "#" ignored); without a heading row the client's column order is used. Slashed dates are read month first unless the first number is over 12. Bad dates or amounts are left blank and listed in the report. Re-importing is safe: customers with the same name, phone and address, and units with a serial already on file, are skipped.
 - Time zone: the device's own for now (owner's choice). `BUSINESS_TIME_ZONE` can set it without a code change; Vercel runs on UTC.
 - Overview follows the client's `src/app/dashboard.png`; Customers follows `src/app/customers.png`. The customer detail panel opens on row click; "Appliances at site" is left out on request.
-- Profit page: in-stock units grouped by model with expected profit = sell − cost of priced units; sold equipment grouped by model with actual profit from invoices.
+- Profit page: one row per unit with its Serial # (linked to the unit). Sold equipment: model, serial, customer, invoice, date, bought for, sold for, profit (from invoices). In stock: model, serial, received date, cost, sell price, expected profit; units without both prices show "Not set" and are left out of the totals.
+- Overview KPI boxes show only a bold heading, a big value and one line under it. Their extra details (revenue/expenses, previous period, stock value, top dues) are hidden; one round button at the side of the row (`KpiRow`) opens or closes all four at once.
+- Inventory table (`table.sheet`) fits the screen without sideways scrolling: cells wrap, dates are short (M/D/YY, as in the client's sheet), address and notes show two lines (full text on hover). Headings keep the client's names.
+- Menu order: Overview, Customers, Jobs, Appointments, Inventory, Invoices, Expenses, Equipment profit, then the admin tabs Technicians and Users.
+- Base text is 14px; table headings, pills and small notes are 12px minimum, for readability.
+- A `.k span` rule once shrank KPI values to 12px because the count-up number is a span inside the value; `.k b.k-value span` now inherits the value size.
 - The donut background circle needs `fill:none`; without it the centre fills black and hides the total.
 - One font for the whole app: Plus Jakarta Sans, loaded by `next/font/google` and exposed as `--font-sans` on `<html>`. It is self-hosted at build time, so there is no runtime request to Google. Do not add a second font; it would add load.
 - Navigation speed: `src/app/(app)/loading.tsx` gives instant feedback and lets Next prefetch the loading state. `experimental.staleTimes.dynamic` is 60 seconds so going back to a tab is instant. Server actions still call `revalidatePath("/", "layout")`, which clears this cache after every edit.

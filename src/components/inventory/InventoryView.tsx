@@ -3,7 +3,7 @@ import Link from "next/link";
 import RecordsTable from "@/components/ui/RecordsTable";
 import StatusPill from "@/components/ui/StatusPill";
 import type { Column } from "@/components/ui/DataTable";
-import { formatDate } from "@/lib/dates";
+import { formatShortDate } from "@/lib/dates";
 import { money } from "@/lib/format";
 import { UNIT_STATUSES } from "@/types";
 
@@ -15,7 +15,7 @@ export type UnitRow = {
   money?: { tradeIn: number | null; coolCash: number | null };
 };
 
-const day = (d: string | null) => (d ? formatDate(d) : "—");
+const day = (d: string | null) => (d ? formatShortDate(d) : "—");
 const amount = (n: number | null | undefined) => (n === null || n === undefined ? "—" : money(n));
 const dash = (s: string) => s || "—";
 
@@ -28,10 +28,10 @@ export default function InventoryView({ units, canEdit, initialStatus, initialWa
     { header: "PO", cell: (u) => dash(u.po), sort: (u) => u.po },
     { header: "Model #", cell: (u) => <b>{dash(u.model)}</b>, sort: (u) => u.model },
     { header: "Serial #", cell: (u) => (canEdit ? <Link className="link mono" href={`/inventory/${u.id}`}>{dash(u.serial)}</Link> : <span className="mono">{dash(u.serial)}</span>), sort: (u) => u.serial },
-    { header: "Customer address", cell: (u) => <span className="clip" title={u.customerAddress}>{dash(u.customerAddress)}</span>, sort: (u) => u.customerAddress },
+    { header: "Customer address", cell: (u) => <span className="clamp" title={u.customerAddress}>{dash(u.customerAddress)}</span>, sort: (u) => u.customerAddress },
     { header: "Date (2)", cell: (u) => day(u.date2), sort: (u) => u.date2 ?? "" },
     { header: "Installation date", cell: (u) => day(u.installationDate), sort: (u) => u.installationDate ?? "" },
-    { header: "Notes", cell: (u) => <span className="clip" title={u.notes}>{dash(u.notes)}</span> },
+    { header: "Notes", cell: (u) => <span className="clamp" title={u.notes}>{dash(u.notes)}</span> },
     ...(finance
       ? [
           { header: "Trade in allowance", cell: (u: UnitRow) => amount(u.money?.tradeIn), sort: (u: UnitRow) => u.money?.tradeIn ?? -1, num: true },
@@ -44,7 +44,7 @@ export default function InventoryView({ units, canEdit, initialStatus, initialWa
   return (
     <RecordsTable
       rows={units}
-      tableClass="wide"
+      tableClass="sheet"
       search={(u) => `${u.model} ${u.serial} ${u.invoiceNo} ${u.po} ${u.customerAddress} ${u.notes} ${u.warrantyRegistration}`}
       placeholder="Search model, serial, invoice, PO, address or notes"
       pills={{ options: UNIT_STATUSES, value: (u) => u.status, initial: initialStatus && (UNIT_STATUSES as readonly string[]).includes(initialStatus) ? initialStatus : undefined }}
