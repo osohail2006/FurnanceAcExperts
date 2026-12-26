@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { can, type Permission } from "@/lib/permissions";
-import { createSession, deleteSession, findSessionUser } from "@/server/data/users";
+import { createSession, findSessionUser } from "@/server/data/users";
 import type { SessionUser } from "@/types";
 
 const COOKIE = "session";
@@ -22,14 +22,13 @@ export async function requirePage(permission: Permission): Promise<SessionUser> 
   return user;
 }
 
+/** Signs the user in on this browser (also used after a password change, which ends older sessions). */
 export async function startSession(userId: string) {
   const expiresAt = Date.now() + DAYS * 86400000;
   cookies().set(COOKIE, await createSession(userId, expiresAt), {
     httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", expires: new Date(expiresAt),
   });
 }
-export async function endSession() {
-  const token = cookies().get(COOKIE)?.value;
-  if (token) await deleteSession(token);
+export function endSession() {
   cookies().delete(COOKIE);
 }

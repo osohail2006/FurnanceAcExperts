@@ -5,55 +5,65 @@ import RecordsTable from "@/components/ui/RecordsTable";
 import StatusPill from "@/components/ui/StatusPill";
 import { formatDate } from "@/lib/dates";
 import { money, plural } from "@/lib/format";
-import { CUSTOMER_TYPES, type Customer } from "@/types";
+import type { Customer } from "@/types";
 
 export type CustomerRow = Customer & {
-  lastService: string;
   history: { id: string; service: string; date: string; technician: string; charge: number; status: string }[];
   /** Admin only; absent for data entry. */
   billing?: { billed: number; balance: number; invoices: { id: string; date: string; total: number; status: string }[] };
 };
 
+const day = (d: string | null) => (d ? formatDate(d) : "—");
+
+/** Columns follow the client's sheet: Name, Sale date, Installation date, Description, Lead Source, Ph, Address, Email ID. */
 export default function CustomersView({ customers, initialId }: { customers: CustomerRow[]; initialId?: string }) {
   const [selectedId, setSelectedId] = useState<string | null>(initialId ?? null);
   const c = customers.find((x) => x.id === selectedId);
-  const finance = customers.some((x) => x.billing);
 
   return (
     <div className={`cust-grid${c ? " open" : ""}`}>
       <div className="cd">
         <RecordsTable
           rows={customers}
-          search={(x) => `${x.name} ${x.phone} ${x.email} ${x.address}`}
-          placeholder="Search name, phone, email or address"
-          pills={{ options: CUSTOMER_TYPES, value: (x) => x.type }}
-          initialSort={{ header: "Last service", desc: true }}
+          tableClass="wide"
+          search={(x) => `${x.name} ${x.phone} ${x.email} ${x.address} ${x.description} ${x.leadSource}`}
+          placeholder="Search name, phone, address, email or description"
+          selects={[{ label: "Lead Source", value: (x) => x.leadSource || "—" }]}
+          initialSort={{ header: "Sale date", desc: true }}
           rowClass={(x) => (x.id === selectedId ? "cust-row on" : "cust-row")}
           onRowClick={(x) => setSelectedId((id) => (id === x.id ? null : x.id))}
           columns={[
-            { header: "Customer", cell: (x) => <button type="button" className="row-btn" aria-expanded={x.id === selectedId}>{x.name}</button>, sort: (x) => x.name },
-            { header: "Phone", cell: (x) => x.phone },
-            { header: "Address", cell: (x) => x.address },
-            { header: "Last service", cell: (x) => (x.lastService ? formatDate(x.lastService) : "—"), sort: (x) => x.lastService },
-            { header: "Jobs", cell: (x) => x.history.length, sort: (x) => x.history.length, num: true },
-            ...(finance ? [{ header: "Owes", cell: (x: CustomerRow) => money(x.billing?.balance ?? 0), sort: (x: CustomerRow) => x.billing?.balance ?? 0, num: true }] : []),
+            { header: "Name", cell: (x) => <button type="button" className="row-btn" aria-expanded={x.id === selectedId}>{x.name}</button>, sort: (x) => x.name },
+            { header: "Sale date", cell: (x) => day(x.saleDate), sort: (x) => x.saleDate ?? "" },
+            { header: "Installation date", cell: (x) => day(x.installationDate), sort: (x) => x.installationDate ?? "" },
+            { header: "Description", cell: (x) => <span className="clip" title={x.description}>{x.description || "—"}</span>, sort: (x) => x.description },
+            { header: "Lead Source", cell: (x) => x.leadSource || "—", sort: (x) => x.leadSource },
+            { header: "Ph", cell: (x) => x.phone || "—" },
+            { header: "Address", cell: (x) => <span className="clip" title={x.address}>{x.address || "—"}</span>, sort: (x) => x.address },
+            { header: "Email ID", cell: (x) => x.email || "—", sort: (x) => x.email },
           ]}
         />
       </div>
 
       {c && (
-        <div className="cd cust-detail">
-          <div className="eyebrow-small">CUSTOMER DETAILS</div>
+        <div className="cd cust-detail" key={c.id}>
+          <div className="cust-detail-head">
+            <div className="eyebrow-small">CUSTOMER DETAILS</div>
+            <button type="button" className="x-btn" aria-label="Close details" onClick={() => setSelectedId(null)}>×</button>
+          </div>
           <h3 className="cust-name">{c.name}</h3>
           <div className="btn-row">
             <Link className="btn sm" href={`/jobs/new?customer=${c.id}`}>+ New job</Link>
             <Link className="btn sm ghost" href={`/appointments/new?customer=${c.id}`}>Book appointment</Link>
             <Link className="btn sm ghost" href={`/customers/${c.id}/edit`}>Edit</Link>
           </div>
-          <div className="d-row"><span>Phone</span><b>{c.phone}</b></div>
-          <div className="d-row"><span>Email</span><b>{c.email || "—"}</b></div>
-          <div className="d-row"><span>Address</span><b>{c.address}</b></div>
-          <div className="d-row"><span>Next service due</span><b>{c.nextServiceDue ? formatDate(c.nextServiceDue) : "—"}</b></div>
+          <div className="d-row"><span>Sale date</span><b>{day(c.saleDate)}</b></div>
+          <div className="d-row"><span>Installation date</span><b>{day(c.installationDate)}</b></div>
+          <div className="d-row"><span>Description</span><b>{c.description || "—"}</b></div>
+          <div className="d-row"><span>Lead Source</span><b>{c.leadSource || "—"}</b></div>
+          <div className="d-row"><span>Ph</span><b>{c.phone ? <a className="link" href={`tel:${c.phone}`}>{c.phone}</a> : "—"}</b></div>
+          <div className="d-row"><span>Address</span><b>{c.address || "—"}</b></div>
+          <div className="d-row"><span>Email ID</span><b>{c.email ? <a className="link" href={`mailto:${c.email}`}>{c.email}</a> : "—"}</b></div>
           {c.billing && (
             <>
               <div className="d-row"><span>Total billed</span><b>{money(c.billing.billed)}</b></div>

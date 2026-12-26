@@ -12,12 +12,13 @@ type Props<T> = {
   onSort?: (header: string) => void;
   rowClass?: (row: T) => string | undefined;
   onRowClick?: (row: T) => void;
+  className?: string;
 };
 
-export default function DataTable<T>({ columns, rows, footer, empty = "Nothing here yet.", sort, onSort, rowClass, onRowClick }: Props<T>) {
+export default function DataTable<T>({ columns, rows, footer, empty = "Nothing here yet.", sort, onSort, rowClass, onRowClick, className }: Props<T>) {
   const cls = (c?: Column<T>) => (c?.num ? "num" : undefined);
   return (
-    <table>
+    <table className={className}>
       <thead>
         <tr>
           {columns.map((c) => {

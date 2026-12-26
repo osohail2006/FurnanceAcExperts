@@ -24,6 +24,7 @@ export default function ServiceMixDonut({ data }: { data: { label: string; jobs:
             strokeDasharray={`${Math.max(s.frac * C - GAP, 0)} ${C}`}
             strokeDashoffset={-(s.start * C) - GAP / 2}
             transform="rotate(-90 55 55)"
+            style={{ animationDelay: `${(s.i - 1) * 120}ms` }}
           />
         ))}
         <text className="donut-num" x="55" y="55" textAnchor="middle">{total}</text>
@@ -31,7 +32,7 @@ export default function ServiceMixDonut({ data }: { data: { label: string; jobs:
       </svg>
       <ul className="donut-legend">
         {segs.map((s) => (
-          <li key={s.label}>
+          <li key={s.label} style={{ animationDelay: `${200 + s.i * 60}ms` }}>
             <i className={`sw-seg m${s.i}`} />
             <span>{s.label}</span>
             <b>{s.jobs} jobs · {Math.round(s.frac * 100)}%</b>

@@ -4,24 +4,27 @@ import { redirect } from "next/navigation";
 import { can, type Permission } from "@/lib/permissions";
 import { currentUser } from "@/server/auth";
 import { UserError } from "@/server/errors";
-import type { FormState } from "@/types";
+import type { FormState, SessionUser } from "@/types";
 
 /**
  * Wraps every form submission: checks permission, turns UserErrors into a message on the form,
- * refreshes the pages, then goes to the path `work` returns (or stays put if it returns nothing).
+ * refreshes the pages, then goes to the path `work` returns, or stays put and shows `{ notice }` if it returns one.
  */
-export async function run(permission: Permission, work: () => Promise<string | void>): Promise<FormState> {
+export async function run(
+  permission: Permission,
+  work: (user: SessionUser) => Promise<string | { notice: string } | void>,
+): Promise<FormState> {
   const user = await currentUser();
   if (!user) redirect("/login");
   if (!can(user.role, permission)) return { error: "You don't have permission to do this." };
-  let path: string | void;
+  let result: string | { notice: string } | void;
   try {
-    path = await work();
+    result = await work(user);
   } catch (e) {
     if (e instanceof UserError) return { error: e.message };
     throw e;
   }
   revalidatePath("/", "layout");
-  if (path) redirect(path);
-  return { ok: Date.now() };
+  if (typeof result === "string") redirect(result);
+  return { ok: Date.now(), notice: result?.notice };
 }

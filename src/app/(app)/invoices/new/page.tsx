@@ -5,13 +5,14 @@ import PageHeader from "@/components/layout/PageHeader";
 import DataTable from "@/components/ui/DataTable";
 import { business } from "@/config/business";
 import { addDays, formatDate, today as getToday } from "@/lib/dates";
+import { inStock, unitName } from "@/lib/equipment";
 import { money } from "@/lib/format";
 import { nameFinder } from "@/lib/names";
 import { requirePage } from "@/server/auth";
 import { listCustomers } from "@/server/data/customers";
 import { listEquipment } from "@/server/data/equipment";
-import { getJobInvoice } from "@/server/data/invoices";
-import { getJob } from "@/server/data/jobs";
+import { getJobInvoice, listInvoices } from "@/server/data/invoices";
+import { getJob, listJobs } from "@/server/data/jobs";
 import { uninvoicedJobs } from "@/server/data/reports";
 
 export default async function NewInvoicePage({ searchParams }: { searchParams: { job?: string } }) {
@@ -52,20 +53,27 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: {
       </>
     );
   }
-  const equipment = await listEquipment();
+  const [equipment, jobs, invoices] = await Promise.all([listEquipment(), listJobs(), listInvoices()]);
   const today = getToday();
+  // Units this invoice may use: in stock and not noted on another open job.
+  const invoiced = new Set(invoices.filter((i) => !i.cancelled).map((i) => i.jobId));
+  const held = new Set(jobs.filter((j) => j.id !== job.id && j.status !== "Cancelled" && !invoiced.has(j.id)).flatMap((j) => j.parts.map((p) => p.equipmentId)));
+  const units = equipment
+    .filter((e) => inStock(e) && !held.has(e.id))
+    .map((e) => ({ id: e.id, name: unitName(e), buyPrice: e.buyPrice, sellPrice: e.sellPrice }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const lines = [
     { equipmentId: null, description: `${job.service} – labour`, quantity: 1, unitPrice: job.charge },
     ...job.parts.map((p) => {
-      const item = equipment.find((e) => e.id === p.equipmentId);
-      return { equipmentId: p.equipmentId, description: item?.name ?? "", quantity: p.quantity, unitPrice: item?.sellPrice ?? 0 };
+      const unit = units.find((u) => u.id === p.equipmentId);
+      return { equipmentId: p.equipmentId, description: unit?.name ?? "", quantity: 1, unitPrice: unit?.sellPrice ?? 0 };
     }),
   ];
   return (
     <>
       <PageHeader eyebrow="BILLING" title="New invoice" subtitle={`${customer(job.customerId)} · ${job.service} · ${job.id}`} />
       <div className="cd narrow">
-        <InvoiceForm jobId={job.id} equipment={equipment} initialLines={lines} issueDate={today} dueDate={addDays(today, business.paymentTermsDays)} taxRate={business.defaultTaxRate} />
+        <InvoiceForm jobId={job.id} units={units} initialLines={lines} issueDate={today} dueDate={addDays(today, business.paymentTermsDays)} taxRate={business.defaultTaxRate} />
       </div>
     </>
   );

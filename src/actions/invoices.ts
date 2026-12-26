@@ -14,7 +14,8 @@ export async function generateInvoice(_: FormState, fd: FormData): Promise<FormS
       if (!equipmentId && !description) throw new UserError("Every line needs a description.");
       return {
         equipmentId, description,
-        quantity: checkNumber(l.quantity, "Quantity", { min: 1, max: 9999, integer: true }),
+        // A unit from the inventory is one physical item.
+        quantity: equipmentId ? 1 : checkNumber(l.quantity, "Quantity", { min: 1, max: 9999, integer: true }),
         unitPrice: checkNumber(l.unitPrice, "Unit price"),
       };
     });

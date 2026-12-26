@@ -21,7 +21,10 @@ export default function Sidebar({ user }: { user: SessionUser }) {
         })}
       </nav>
       <div className="sb-user">
-        <div><b>{user.name}</b><span>{roleLabel[user.role]}</span></div>
+        <Link href="/account" className="sb-me" title="Your account and password">
+          <i aria-hidden="true">{user.name.trim().charAt(0).toUpperCase()}</i>
+          <span><b>{user.name}</b><span>{roleLabel[user.role]}</span></span>
+        </Link>
         <form action={logout}><button className="sb-out">Log out</button></form>
       </div>
     </aside>

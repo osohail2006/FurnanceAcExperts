@@ -18,10 +18,19 @@ export function checkNumber(raw: unknown, label: string, { min = 0, max = 1_000_
 }
 export const number = (fd: FormData, name: string, label: string, options?: Parameters<typeof checkNumber>[2]) =>
   checkNumber(String(fd.get(name) ?? ""), label, options);
+/** Blank gives null. */
+export function optionalNumber(fd: FormData, name: string, label: string, options?: Parameters<typeof checkNumber>[2]) {
+  const raw = String(fd.get(name) ?? "").trim();
+  return raw ? checkNumber(raw, label, options) : null;
+}
 export function date(fd: FormData, name: string, label: string) {
   const value = text(fd, name, label);
   if (!isDate(value)) throw new UserError(`${label} is not a valid date.`);
   return value;
+}
+/** Blank gives null. */
+export function optionalDate(fd: FormData, name: string, label: string) {
+  return String(fd.get(name) ?? "").trim() ? date(fd, name, label) : null;
 }
 export function dateTime(fd: FormData, day: string, time: string, label: string) {
   const value = `${text(fd, day, "Date")}T${text(fd, time, "Time").slice(0, 5)}`;
@@ -40,4 +49,16 @@ export function list(fd: FormData, name: string): Record<string, unknown>[] {
     if (Array.isArray(value) && value.length <= 100 && value.every((v) => v && typeof v === "object")) return value;
   } catch {}
   throw new UserError("The line items could not be read. Please try again.");
+}
+
+const MAX_IMPORT_BYTES = 4 * 1024 * 1024;
+/** The text of an uploaded CSV file (field "file") or of rows pasted from Excel (field "pasted"). */
+export async function readImport(fd: FormData) {
+  const file = fd.get("file");
+  if (file instanceof File && file.size > 0) {
+    if (file.size > MAX_IMPORT_BYTES) throw new UserError("The file is too large (4 MB at most).");
+    if (/\.xlsx?$/i.test(file.name)) throw new UserError("Excel files can't be read directly. In Excel use File › Save As › CSV, or copy the rows and paste them below.");
+    return file.text();
+  }
+  return String(fd.get("pasted") ?? "");
 }

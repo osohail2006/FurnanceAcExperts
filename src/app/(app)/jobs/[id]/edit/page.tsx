@@ -14,7 +14,7 @@ export default async function EditJobPage({ params }: { params: { id: string } }
   return (
     <>
       <PageHeader eyebrow="SERVICE JOBS" title={`Edit ${job.id}`} subtitle="Update this service record." />
-      <div className="cd narrow"><JobForm {...await jobFormOptions(job.technicianId)} values={job} /></div>
+      <div className="cd narrow"><JobForm {...await jobFormOptions(job)} values={job} /></div>
     </>
   );
 }

@@ -8,6 +8,7 @@ import DataTable from "@/components/ui/DataTable";
 import StatusPill from "@/components/ui/StatusPill";
 import { invoiceStatus, invoiceTotals } from "@/lib/billing";
 import { formatDate, today } from "@/lib/dates";
+import { unitStatus } from "@/lib/equipment";
 import { money } from "@/lib/format";
 import { nameFinder } from "@/lib/names";
 import { can } from "@/lib/permissions";
@@ -24,7 +25,8 @@ export default async function JobPage({ params }: { params: { id: string } }) {
   const job = await getJob(params.id);
   if (!job) notFound();
   const [customer, technicians, equipment, invoice] = await Promise.all([getCustomer(job.customerId), listTechnicians(), listEquipment(), getJobInvoice(job.id)]);
-  const item = nameFinder(equipment);
+  const manage = can(user.role, "manage");
+  const units = job.parts.map((p) => equipment.find((e) => e.id === p.equipmentId)).filter((e) => e !== undefined);
   return (
     <>
       <PageHeader eyebrow={`JOB ${job.id}`} title={job.service} subtitle={`${customer?.name} · ${formatDate(job.date)}`}>
@@ -42,9 +44,10 @@ export default async function JobPage({ params }: { params: { id: string } }) {
           <div className="d-row"><span>Service charge</span><b>{money(job.charge)}</b></div>
           {job.notes && <><h3 className="cust-sec">Notes</h3><p className="notes">{job.notes}</p></>}
           <h3 className="cust-sec">Equipment used</h3>
-          <DataTable rows={job.parts} empty="No equipment used." columns={[
-            { header: "Equipment", cell: (p) => item(p.equipmentId) },
-            { header: "Quantity", cell: (p) => p.quantity, num: true },
+          <DataTable rows={units} empty="No equipment used." columns={[
+            { header: "Model #", cell: (u) => <b>{u.model || "—"}</b> },
+            { header: "Serial #", cell: (u) => (manage ? <Link className="link mono" href={`/inventory/${u.id}`}>{u.serial || "—"}</Link> : <span className="mono">{u.serial || "—"}</span>) },
+            { header: "Status", cell: (u) => <StatusPill status={unitStatus(u)} /> },
           ]} />
         </div>
         <div className="stack">

@@ -10,21 +10,21 @@ type Option = { id: string; name: string };
 type Props = {
   customers: Option[];
   technicians: Option[];
-  /** Names and counts only: this form is used by data entry, so no prices. */
-  stock: (Option & { quantity: number })[];
+  /** Units that can go on this job. Names only: this form is used by data entry, so no prices. */
+  units: (Option & { model: string })[];
   values: Partial<Job>;
   appointmentId?: string;
 };
 
-export default function JobForm({ customers, technicians, stock, values, appointmentId }: Props) {
-  const [parts, setParts] = useState((values.parts ?? []).map((p) => ({ equipmentId: p.equipmentId, quantity: String(p.quantity) })));
-  const change = (i: number, patch: Partial<(typeof parts)[number]>) => setParts(parts.map((p, n) => (n === i ? { ...p, ...patch } : p)));
+export default function JobForm({ customers, technicians, units, values, appointmentId }: Props) {
+  const [parts, setParts] = useState((values.parts ?? []).map((p) => p.equipmentId));
+  const models = Array.from(new Set(units.map((u) => u.model)));
 
   return (
     <ActionForm
       action={saveJob}
       submit={values.id ? "Save changes" : "Save job"}
-      hidden={{ id: values.id ?? "", appointmentId: appointmentId ?? "", parts: JSON.stringify(parts) }}
+      hidden={{ id: values.id ?? "", appointmentId: appointmentId ?? "", parts: JSON.stringify(parts.map((equipmentId) => ({ equipmentId }))) }}
     >
       <Field label="Customer">
         <select name="customerId" required defaultValue={values.customerId ?? ""}>
@@ -45,19 +45,22 @@ export default function JobForm({ customers, technicians, stock, values, appoint
       <Field label="Service charge ($)" hint="Labour only, without equipment"><input name="charge" type="number" min="0" step="0.01" required defaultValue={values.charge} /></Field>
 
       <fieldset className="lines wide">
-        <legend>Equipment used from stock</legend>
-        {parts.map((p, i) => (
-          <div className="line parts" key={i}>
-            <select aria-label="Equipment" required value={p.equipmentId} onChange={(e) => change(i, { equipmentId: e.target.value })}>
-              <option value="" disabled>Choose equipment</option>
-              {stock.map((s) => <option key={s.id} value={s.id} disabled={!s.quantity}>{s.name} ({s.quantity} in stock)</option>)}
+        <legend>Equipment from inventory</legend>
+        {parts.map((id, i) => (
+          <div className="line parts pop-in" key={i}>
+            <select aria-label="Unit" required value={id} onChange={(e) => setParts(parts.map((p, n) => (n === i ? e.target.value : p)))}>
+              <option value="" disabled>Choose a unit (model · serial #)</option>
+              {models.map((m) => (
+                <optgroup key={m} label={m}>
+                  {units.filter((u) => u.model === m).map((u) => <option key={u.id} value={u.id} disabled={u.id !== id && parts.includes(u.id)}>{u.name}</option>)}
+                </optgroup>
+              ))}
             </select>
-            <input aria-label="Quantity" type="number" min="1" step="1" required value={p.quantity} onChange={(e) => change(i, { quantity: e.target.value })} />
             <button type="button" className="btn sm ghost" onClick={() => setParts(parts.filter((_, n) => n !== i))}>Remove</button>
           </div>
         ))}
-        <button type="button" className="btn sm ghost" onClick={() => setParts([...parts, { equipmentId: "", quantity: "1" }])}>+ Add equipment</button>
-        <small>Stock goes down when the invoice is generated.</small>
+        <button type="button" className="btn sm ghost" disabled={parts.length >= units.length} onClick={() => setParts([...parts, ""])}>+ Add unit</button>
+        <small>{units.length ? "The unit leaves stock when the invoice is generated." : "No units in stock right now."}</small>
       </fieldset>
       <Field label="Notes (optional)" wide><textarea name="notes" rows={3} maxLength={2000} defaultValue={values.notes} /></Field>
       {!values.id && !appointmentId && <p className="sub small wide">New customer? <Link className="link" href="/customers/new">Add them first</Link>.</p>}

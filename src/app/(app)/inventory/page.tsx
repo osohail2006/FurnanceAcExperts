@@ -1,31 +1,44 @@
-import InventoryView from "@/components/inventory/InventoryView";
+import Link from "next/link";
+import InventoryView, { type UnitRow } from "@/components/inventory/InventoryView";
 import PageHeader from "@/components/layout/PageHeader";
 import KpiCard from "@/components/ui/KpiCard";
-import { sum } from "@/lib/billing";
+import { unitStatus, warrantyRegistered } from "@/lib/equipment";
 import { can } from "@/lib/permissions";
-import { stockStatus } from "@/lib/status";
 import { requirePage } from "@/server/auth";
 import { listEquipment } from "@/server/data/equipment";
-import { lowStock } from "@/server/data/reports";
+import { stockSummary } from "@/server/data/reports";
 
-export default async function InventoryPage() {
+export default async function InventoryPage({ searchParams }: { searchParams: { status?: string; warranty?: string } }) {
   const user = await requirePage("records");
-  const admin = can(user.role, "manage") && can(user.role, "finance");
-  const [equipment, low] = await Promise.all([listEquipment(), lowStock()]);
+  const manage = can(user.role, "manage");
+  const finance = can(user.role, "finance");
+  const [equipment, summary] = await Promise.all([listEquipment(), stockSummary()]);
+  const units = equipment.map((e): UnitRow => {
+    const status = unitStatus(e);
+    return {
+      id: e.id, date: e.date, invoiceNo: e.invoiceNo, po: e.po, model: e.model, serial: e.serial, customerAddress: e.customerAddress,
+      date2: e.date2, installationDate: e.installationDate, notes: e.notes, warrantyRegistration: e.warrantyRegistration, status,
+      warranty: status === "In stock" ? "In stock" : warrantyRegistered(e) ? "Registered" : "Not registered",
+      // Money never reaches the browser of someone without finance access.
+      ...(finance && { money: { tradeIn: e.tradeInAllowance, coolCash: e.coolCash } }),
+    };
+  });
+  const warrantyFilter = searchParams.warranty === "Not registered" || searchParams.warranty === "Registered" ? searchParams.warranty : undefined;
   return (
     <>
-      <PageHeader eyebrow="STOCK" title="Equipment inventory" subtitle="Heating and cooling appliances coming in and going out." action={admin ? { label: "+ Add stock", href: "/inventory/new" } : undefined} />
-      <div className="kp">
-        <KpiCard label="Item types" value={String(equipment.length)} note="In stock list" />
-        <KpiCard label="Units in stock" value={String(sum(equipment, (e) => e.quantity))} note="All items" />
-        <KpiCard white label="Low or out" value={String(low.length)} note="Needs reorder" />
+      <PageHeader eyebrow="STOCK" title="Equipment inventory" subtitle="Every unit, from the day it comes in to the day it is installed." action={manage ? { label: "+ Add units", href: "/inventory/new" } : undefined}>
+        {manage && <Link className="btn ghost" href="/inventory/import">Import</Link>}
+      </PageHeader>
+      <div className="kp kp4">
+        <KpiCard label="In stock" value={String(summary.inStock)} note="Units ready to sell" />
+        <KpiCard label="Sold" value={String(summary.sold)} note="Not installed yet" />
+        <KpiCard label="Installed" value={String(summary.installed)} note={`${summary.total} units on file`} />
+        <KpiCard white label="Warranty to register" value={String(summary.warrantyMissing)} note="Sold or installed units" />
       </div>
       <div className="cd">
-        <h3>Stock list</h3>
-        <InventoryView items={equipment.map((e) => ({
-          id: e.id, name: e.name, serial: e.serial, quantity: e.quantity, status: stockStatus(e.quantity),
-          ...(admin && { prices: { buy: e.buyPrice, sell: e.sellPrice } }),
-        }))} />
+        <h3>Units</h3>
+        <InventoryView key={`${searchParams.status}|${warrantyFilter}`} units={units} canEdit={manage} initialStatus={searchParams.status} initialWarranty={warrantyFilter} />
+        {manage && <p className="sub small">Select a serial # to edit a unit.</p>}
       </div>
     </>
   );

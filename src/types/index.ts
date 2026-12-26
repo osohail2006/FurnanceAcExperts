@@ -1,32 +1,64 @@
 // Shared types. Dates are "YYYY-MM-DD" and date-times "YYYY-MM-DDTHH:mm", both in business-local time.
 export type Role = "admin" | "data_entry";
-export type User = { id: string; name: string; username: string; role: Role; passwordHash: string };
+export const ROLES: readonly Role[] = ["admin", "data_entry"];
+/** sessionVersion goes up when the password changes or the user is removed, which signs out every old session. */
+export type User = { id: string; name: string; username: string; role: Role; passwordHash: string; sessionVersion: number };
 /** What the UI may know about the signed-in user. */
-export type SessionUser = Omit<User, "passwordHash">;
-export type Session = { token: string; userId: string; expiresAt: number };
+export type SessionUser = Omit<User, "passwordHash" | "sessionVersion">;
 
-export const CUSTOMER_TYPES = ["Residential", "Commercial"] as const;
-export type CustomerType = (typeof CUSTOMER_TYPES)[number];
+/** Follows the client's sheet: Name, Sale date, Installation date, Description, Lead Source, Ph, Address, Email ID. */
 export type Customer = {
   id: string;
   name: string;
+  saleDate: string | null;
+  installationDate: string | null;
+  description: string;
+  leadSource: string;
   phone: string;
-  email: string;
   address: string;
-  type: CustomerType;
-  nextServiceDue: string | null;
+  email: string;
 };
+/** Suggestions only: any lead source can be typed. */
+export const LEAD_SOURCES = ["Referral", "Repeat customer", "Google", "Facebook", "Website", "Flyer", "Walk-in", "Other"] as const;
 
 export const SERVICE_TYPES = ["Repair", "Installation", "Maintenance", "Other"] as const;
 export type ServiceType = (typeof SERVICE_TYPES)[number];
 
 export type Technician = { id: string; name: string; phone: string; services: ServiceType[]; active: boolean };
 
-export type Equipment = { id: string; name: string; serial: string; quantity: number; buyPrice: number; sellPrice: number };
+/**
+ * One physical unit, one row of the client's inventory sheet:
+ * Date, Invoice No, PO, MODEL #, SERIAL #, CUSTOMER ADRESS, Date, Installation Date, Notes,
+ * Trade in allowance, Cool Cash, Warranty registration.
+ * The sheet has two "Date" columns with no agreed meaning yet, so they are `date` and `date2`.
+ */
+export type Equipment = {
+  id: string;
+  date: string | null;
+  invoiceNo: string;
+  po: string;
+  model: string;
+  serial: string;
+  customerAddress: string;
+  date2: string | null;
+  installationDate: string | null;
+  notes: string;
+  tradeInAllowance: number | null;
+  coolCash: number | null;
+  warrantyRegistration: string;
+  /** Not in the client's sheet. Optional, admin only; used for invoices and profit. */
+  buyPrice: number | null;
+  sellPrice: number | null;
+  /** Set while one of this app's invoices has sold the unit. */
+  soldOnInvoice: string | null;
+};
+export const UNIT_STATUSES = ["In stock", "Sold", "Installed"] as const;
+export type UnitStatus = (typeof UNIT_STATUSES)[number];
 
 export const JOB_STATUSES = ["Scheduled", "In progress", "Completed", "Cancelled"] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
-export type JobPart = { equipmentId: string; quantity: number };
+/** A unit from stock noted on the job. It leaves stock when the invoice is generated. */
+export type JobPart = { equipmentId: string };
 /** A service record: what was done, for whom, when and by whom. */
 export type Job = {
   id: string;
@@ -38,7 +70,6 @@ export type Job = {
   status: JobStatus;
   /** Labour / service charge, before equipment. */
   charge: number;
-  /** Equipment used. Priced and taken out of stock when the invoice is generated. */
   parts: JobPart[];
   notes: string;
 };
@@ -80,5 +111,5 @@ export const EXPENSE_CATEGORIES = ["Wages", "Rent & utilities", "Vehicle & fuel"
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 export type Expense = { id: string; date: string; category: ExpenseCategory; description: string; amount: number };
 
-/** Result of a form submission; `ok` changes on every success so forms can reset. */
-export type FormState = { error?: string; ok?: number };
+/** Result of a form submission; `ok` changes on every success so forms can reset. `notice` is a success message. */
+export type FormState = { error?: string; ok?: number; notice?: string };

@@ -10,4 +10,5 @@ export const nav: { label: string; href: string; needs: Permission }[] = [
   { label: "Invoices & billing", href: "/invoices", needs: "finance" },
   { label: "Expenses", href: "/expenses", needs: "finance" },
   { label: "Equipment profit", href: "/profit", needs: "finance" },
+  { label: "Users", href: "/users", needs: "manage" },
 ];

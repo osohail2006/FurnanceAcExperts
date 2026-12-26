@@ -10,17 +10,19 @@ type Props<T> = {
   /** Buttons above the table, one per option plus "All". */
   pills?: { options: readonly string[]; value: (row: T) => string; initial?: string };
   /** Extra dropdown filters; options come from the rows. */
-  selects?: { label: string; value: (row: T) => string }[];
+  selects?: { label: string; value: (row: T) => string; initial?: string }[];
   initialSort?: Sort;
   rowClass?: (row: T) => string | undefined;
   onRowClick?: (row: T) => void;
+  /** "wide" keeps cells on one line and lets the table scroll sideways (for sheets with many columns). */
+  tableClass?: string;
 };
 
 /** Searchable, filterable, sortable table used by every list page. */
-export default function RecordsTable<T>({ rows, columns, search, placeholder, pills, selects = [], initialSort, rowClass, onRowClick }: Props<T>) {
+export default function RecordsTable<T>({ rows, columns, search, placeholder, pills, selects = [], initialSort, rowClass, onRowClick, tableClass }: Props<T>) {
   const [query, setQuery] = useState("");
   const [pill, setPill] = useState(pills?.initial ?? "All");
-  const [chosen, setChosen] = useState<Record<string, string>>({});
+  const [chosen, setChosen] = useState<Record<string, string>>(() => Object.fromEntries(selects.filter((s) => s.initial).map((s) => [s.label, s.initial!])));
   const [sort, setSort] = useState<Sort | null>(initialSort ?? null);
 
   const deferredQuery = useDeferredValue(query);
@@ -67,6 +69,7 @@ export default function RecordsTable<T>({ rows, columns, search, placeholder, pi
         onSort={(header) => setSort((s) => ({ header, desc: s?.header === header ? !s.desc : false }))}
         rowClass={rowClass}
         onRowClick={onRowClick}
+        className={tableClass}
         empty={rows.length ? "Nothing matches your search." : "Nothing here yet."}
       />
       <p className="sub small table-foot">Showing {shown.length} of {rows.length}</p>

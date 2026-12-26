@@ -5,30 +5,32 @@ import ActionForm from "@/components/forms/ActionForm";
 import Field from "@/components/forms/Field";
 import { lineTotals, round2 } from "@/lib/billing";
 import { money } from "@/lib/format";
-import type { Equipment } from "@/types";
 
+type Unit = { id: string; name: string; buyPrice: number | null; sellPrice: number | null };
 type Line = { equipmentId: string | null; description: string; quantity: string; unitPrice: string };
 type Props = {
   jobId: string;
-  equipment: Equipment[];
+  /** Units that may go on this invoice (admin only, so prices are fine here). */
+  units: Unit[];
   initialLines: { equipmentId: string | null; description: string; quantity: number; unitPrice: number }[];
   issueDate: string;
   dueDate: string;
   taxRate: number;
 };
 
-export default function InvoiceForm({ jobId, equipment, initialLines, issueDate, dueDate, taxRate }: Props) {
+export default function InvoiceForm({ jobId, units, initialLines, issueDate, dueDate, taxRate }: Props) {
   const [lines, setLines] = useState<Line[]>(initialLines.map((l) => ({ ...l, quantity: String(l.quantity), unitPrice: String(l.unitPrice) })));
   const [tax, setTax] = useState(String(taxRate));
   const change = (i: number, patch: Partial<Line>) => setLines(lines.map((l, n) => (n === i ? { ...l, ...patch } : l)));
   const pick = (i: number, id: string) => {
-    const item = equipment.find((e) => e.id === id);
-    if (item) change(i, { equipmentId: id, description: item.name, unitPrice: String(item.sellPrice) });
+    const unit = units.find((u) => u.id === id);
+    if (unit) change(i, { equipmentId: id, description: unit.name, unitPrice: String(unit.sellPrice ?? 0) });
   };
 
-  const numeric = lines.map((l) => ({ quantity: Number(l.quantity) || 0, unitPrice: Number(l.unitPrice) || 0 }));
+  const numeric = lines.map((l) => ({ quantity: l.equipmentId !== null ? 1 : Number(l.quantity) || 0, unitPrice: Number(l.unitPrice) || 0 }));
   const totals = lineTotals(numeric, Number(tax) || 0);
-  const cost = lines.reduce((s, l, i) => s + (equipment.find((e) => e.id === l.equipmentId)?.buyPrice ?? 0) * numeric[i].quantity, 0);
+  const cost = lines.reduce((s, l) => s + (units.find((u) => u.id === l.equipmentId)?.buyPrice ?? 0), 0);
+  const chosen = new Set(lines.map((l) => l.equipmentId).filter(Boolean));
 
   return (
     <ActionForm action={generateInvoice} submit="Generate invoice" disabled={!lines.length} hidden={{ jobId, lines: JSON.stringify(lines) }}>
@@ -38,34 +40,35 @@ export default function InvoiceForm({ jobId, equipment, initialLines, issueDate,
         <legend>Invoice lines</legend>
         <div className="line head"><span>Item</span><span>Qty</span><span>Unit price</span><span>Amount</span><span /></div>
         {lines.map((l, i) => {
-          const item = equipment.find((e) => e.id === l.equipmentId);
+          const unit = units.find((u) => u.id === l.equipmentId);
           return (
-            <div key={i}>
+            <div key={i} className="pop-in">
               <div className="line">
                 {l.equipmentId === null ? (
                   <input aria-label="Description" required maxLength={200} placeholder="Labour or other charge" value={l.description} onChange={(e) => change(i, { description: e.target.value })} />
                 ) : (
-                  <select aria-label="Equipment" required value={l.equipmentId} onChange={(e) => pick(i, e.target.value)}>
-                    <option value="" disabled>Choose equipment</option>
-                    {equipment.map((e) => <option key={e.id} value={e.id} disabled={!e.quantity}>{e.name} ({e.quantity} in stock)</option>)}
+                  <select aria-label="Unit" required value={l.equipmentId} onChange={(e) => pick(i, e.target.value)}>
+                    <option value="" disabled>Choose a unit (model · serial #)</option>
+                    {units.map((u) => <option key={u.id} value={u.id} disabled={u.id !== l.equipmentId && chosen.has(u.id)}>{u.name}</option>)}
                   </select>
                 )}
-                <input aria-label="Quantity" type="number" min="1" step="1" required value={l.quantity} onChange={(e) => change(i, { quantity: e.target.value })} />
+                {l.equipmentId === null
+                  ? <input aria-label="Quantity" type="number" min="1" step="1" required value={l.quantity} onChange={(e) => change(i, { quantity: e.target.value })} />
+                  : <input aria-label="Quantity" value="1" readOnly title="One unit per line" />}
                 <input aria-label="Unit price" type="number" min="0" step="0.01" required value={l.unitPrice} onChange={(e) => change(i, { unitPrice: e.target.value })} />
                 <b className="num">{money(round2(numeric[i].quantity * numeric[i].unitPrice))}</b>
                 <button type="button" className="btn sm ghost" onClick={() => setLines(lines.filter((_, n) => n !== i))}>Remove</button>
               </div>
-              {item && (
-                <small className={numeric[i].quantity > item.quantity || numeric[i].unitPrice < item.buyPrice ? "bad" : undefined}>
-                  Bought at {money(item.buyPrice)} · {money(round2(numeric[i].unitPrice - item.buyPrice))} margin each
-                  {numeric[i].quantity > item.quantity && ` · only ${item.quantity} in stock`}
+              {unit && (
+                <small className={unit.buyPrice !== null && numeric[i].unitPrice < unit.buyPrice ? "bad" : undefined}>
+                  {unit.buyPrice === null ? "No cost entered for this unit, so profit counts it as $0." : `Cost ${money(unit.buyPrice)} · ${money(round2(numeric[i].unitPrice - unit.buyPrice))} margin`}
                 </small>
               )}
             </div>
           );
         })}
         <div className="btn-row">
-          <button type="button" className="btn sm ghost" onClick={() => setLines([...lines, { equipmentId: "", description: "", quantity: "1", unitPrice: "0" }])}>+ Equipment from stock</button>
+          <button type="button" className="btn sm ghost" disabled={chosen.size >= units.length} onClick={() => setLines([...lines, { equipmentId: "", description: "", quantity: "1", unitPrice: "0" }])}>+ Unit from inventory</button>
           <button type="button" className="btn sm ghost" onClick={() => setLines([...lines, { equipmentId: null, description: "", quantity: "1", unitPrice: "0" }])}>+ Labour / other</button>
         </div>
       </fieldset>

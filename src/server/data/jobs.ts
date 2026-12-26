@@ -1,28 +1,33 @@
 import "server-only";
 import { formatTime } from "@/lib/dates";
+import { inStock, unitName } from "@/lib/equipment";
 import { findClash, holdsSlot } from "@/lib/schedule";
+import { jobHolding } from "@/server/data/equipment";
 import { UserError } from "@/server/errors";
 import { nextId, read, transaction, type Db } from "@/server/store";
-import type { Appointment, Job, JobPart, JobStatus } from "@/types";
+import type { Appointment, Job, JobStatus } from "@/types";
 
 export const listJobs = async () => (await read()).jobs;
 export const getJob = async (id: string) => (await read()).jobs.find((j) => j.id === id) ?? null;
 
 export type JobInput = Omit<Job, "id">;
 
+/** Checks the job and returns it with the equipment list cleaned up (each unit once). */
 function check(db: Db, input: JobInput, previous?: Job): JobInput {
   if (!db.customers.some((c) => c.id === input.customerId)) throw new UserError("Choose a customer.");
   const technician = db.technicians.find((t) => t.id === input.technicianId);
   if (!technician || (!technician.active && previous?.technicianId !== technician.id)) throw new UserError("Choose an active technician.");
-  const merged = new Map<string, number>();
-  for (const p of input.parts) merged.set(p.equipmentId, (merged.get(p.equipmentId) ?? 0) + p.quantity);
-  const parts: JobPart[] = Array.from(merged, ([equipmentId, quantity]) => {
-    const item = db.equipment.find((e) => e.id === equipmentId);
-    if (!item) throw new UserError("Choose equipment from the stock list.");
-    if (quantity > item.quantity) throw new UserError(`Only ${item.quantity} × ${item.name} in stock.`);
-    return { equipmentId, quantity };
-  });
-  return { ...input, parts };
+  const ids = Array.from(new Set(input.parts.map((p) => p.equipmentId).filter(Boolean)));
+  if (input.status !== "Cancelled") {
+    for (const id of ids) {
+      const unit = db.equipment.find((e) => e.id === id);
+      if (!unit) throw new UserError("Choose equipment from the inventory.");
+      if (!inStock(unit)) throw new UserError(`${unitName(unit)} is no longer in stock.`);
+      const holder = jobHolding(db, id, previous?.id);
+      if (holder) throw new UserError(`${unitName(unit)} is already noted on job ${holder.id}.`);
+    }
+  }
+  return { ...input, parts: ids.map((equipmentId) => ({ equipmentId })) };
 }
 const assertNotInvoiced = (db: Db, id: string) => {
   const invoice = db.invoices.find((i) => i.jobId === id && !i.cancelled);
@@ -70,9 +75,9 @@ export const updateJob = (id: string, input: JobInput) =>
     const job = db.jobs.find((j) => j.id === id);
     if (!job) throw new UserError("This job no longer exists.");
     assertNotInvoiced(db, id);
-    check(db, input, job);
-    checkLinkedSlot(db, input, db.appointments.find((a) => a.jobId === id));
-    Object.assign(job, input);
+    const checked = check(db, input, job);
+    checkLinkedSlot(db, checked, db.appointments.find((a) => a.jobId === id));
+    Object.assign(job, checked);
     syncAppointment(db, job);
   });
 export const setJobStatus = (id: string, status: JobStatus) =>
@@ -81,6 +86,9 @@ export const setJobStatus = (id: string, status: JobStatus) =>
     if (!job) throw new UserError("This job no longer exists.");
     if (job.status === status) return;
     assertNotInvoiced(db, id);
-    job.status = status;
+    // Re-opening a cancelled job: its units may have been used elsewhere meanwhile.
+    const checked = check(db, { ...job, status }, job);
+    checkLinkedSlot(db, checked, db.appointments.find((a) => a.jobId === id));
+    Object.assign(job, checked);
     syncAppointment(db, job);
   });

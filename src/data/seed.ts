@@ -1,32 +1,55 @@
-// Dummy data for the first run. Dates are relative to today so the dashboard always looks alive.
-// Edit this file, delete .data/db.json and restart to start fresh.
+// Starting data. demoData() fills the local demo file (dates are relative to today so the dashboard looks alive).
+// startingData() is used for a real database: empty, with one admin from the environment.
+// To restart the demo: stop the server, delete .data/db.json and start again.
 import { hashPassword } from "@/server/password";
 import type { Db } from "@/server/store";
 import { round2, sum } from "@/lib/billing";
 import { addDays, addMonths, daysBetween, monthEnd, monthStart, today as getToday } from "@/lib/dates";
 import type { Appointment, Customer, Equipment, Expense, ExpenseCategory, Invoice, Job, ServiceType, Technician } from "@/types";
 
-/** Shown on the login page in development only. */
+const VERSION = 2; // keep equal to DB_VERSION in server/store.ts
+
+/** Shown on the login page while demo data is in use. */
 export const demoLogins = [
   { name: "Admin Operations", username: "admin", password: "admin123", role: "admin" as const },
   { name: "Data Entry", username: "entry", password: "entry123", role: "data_entry" as const },
 ];
 
-export function seed(): Db {
+const empty = (): Omit<Db, "users"> => ({
+  version: VERSION, customers: [], technicians: [], equipment: [], jobs: [], invoices: [], appointments: [], expenses: [],
+  loginAttempts: {}, counters: {},
+});
+
+/** A new database: no records, one administrator from ADMIN_USERNAME / ADMIN_PASSWORD (and optional ADMIN_NAME). */
+export function startingData(): Db {
+  const username = process.env.ADMIN_USERNAME?.trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD ?? "";
+  if (!username || password.length < 10)
+    throw new Error("Set ADMIN_USERNAME and ADMIN_PASSWORD (10+ characters) to create the first administrator in the new database.");
+  return {
+    ...empty(),
+    users: [{ id: "U-1", name: process.env.ADMIN_NAME?.trim() || "Administrator", username, role: "admin", passwordHash: hashPassword(password), sessionVersion: 0 }],
+    counters: { U: 1 },
+  };
+}
+
+export function demoData(): Db {
   const today = getToday();
 
-  const people: [string, string, string, string, Customer["type"]][] = [
-    ["Hannah Brooks", "555-0142", "hannah.b@example.com", "12 Maple St", "Residential"],
-    ["Greenview Café", "555-0178", "manager@greenview.example.com", "48 Harbor Rd", "Commercial"],
-    ["Daniel Reyes", "555-0119", "d.reyes@example.com", "7 Oak Ave", "Residential"],
-    ["Lena Fischer", "555-0133", "lena.f@example.com", "91 Pine Ct", "Residential"],
-    ["Park Dental", "555-0165", "office@parkdental.example.com", "3 Elm Plaza", "Commercial"],
-    ["Marcus Webb", "555-0107", "m.webb@example.com", "22 Cedar Ln", "Residential"],
-    ["Aisha Rahman", "555-0151", "aisha.r@example.com", "60 Birch Way", "Residential"],
+  // Name, Sale date (months back), Installation date (days after sale), Description, Lead Source, Ph, Address, Email ID
+  const people: [string, number, number, string, string, string, string, string][] = [
+    ["Hannah Brooks", 14, 3, "Heat pump and thermostat", "Referral", "555-0142", "12 Maple St", "hannah.b@example.com"],
+    ["Greenview Café", 9, 5, "Rooftop AC service contract", "Google", "555-0178", "48 Harbor Rd", "manager@greenview.example.com"],
+    ["Daniel Reyes", 7, 2, "Furnace replacement", "Facebook", "555-0119", "7 Oak Ave", "d.reyes@example.com"],
+    ["Lena Fischer", 5, 4, "Mini-split, two zones", "Website", "555-0133", "91 Pine Ct", "lena.f@example.com"],
+    ["Park Dental", 4, 6, "Ductless AC for clinic", "Repeat customer", "555-0165", "3 Elm Plaza", "office@parkdental.example.com"],
+    ["Marcus Webb", 2, 1, "Standby generator", "Flyer", "555-0107", "22 Cedar Ln", "m.webb@example.com"],
+    ["Aisha Rahman", 1, 3, "AC tune-up and new thermostat", "Referral", "555-0151", "60 Birch Way", "aisha.r@example.com"],
   ];
-  const customers: Customer[] = people.map(([name, phone, email, address, type], i) => ({
-    id: `C-00${i + 1}`, name, phone, email, address, type, nextServiceDue: addMonths(today, 2 + (i % 5)),
-  }));
+  const customers: Customer[] = people.map(([name, back, days, description, leadSource, phone, address, email], i) => {
+    const saleDate = addMonths(today, -back);
+    return { id: `C-00${i + 1}`, name, saleDate, installationDate: addDays(saleDate, days), description, leadSource, phone, address, email };
+  });
 
   const technicians: Technician[] = [
     { id: "T-1", name: "Omar Khan", phone: "555-0201", services: ["Repair", "Maintenance"], active: true },
@@ -34,29 +57,52 @@ export function seed(): Db {
     { id: "T-3", name: "Bilal Ahmed", phone: "555-0203", services: ["Maintenance", "Installation"], active: true },
   ];
 
-  const equipment: Equipment[] = [
-    { id: "E-01", name: "Wall-mounted heat pump", serial: "WH-330118", quantity: 18, buyPrice: 640, sellPrice: 790 },
-    { id: "E-02", name: "Electric unit heater", serial: "EU-120456", quantity: 4, buyPrice: 210, sellPrice: 285 },
-    { id: "E-03", name: "Mini-split air conditioner", serial: "CT12K-884201", quantity: 12, buyPrice: 720, sellPrice: 890 },
-    { id: "E-04", name: "Inline duct fan", serial: "DF-770912", quantity: 26, buyPrice: 85, sellPrice: 130 },
-    { id: "E-05", name: "Digital thermostat", serial: "DT-405531", quantity: 7, buyPrice: 58, sellPrice: 95 },
-    { id: "E-06", name: "Fan motor", serial: "FM-229047", quantity: 0, buyPrice: 74, sellPrice: 110 },
+  // Model #, serial prefix, units bought, buy price, sell price
+  const models: [string, string, number, number, number][] = [
+    ["HP-24K-WM", "WH33", 8, 640, 790],
+    ["EUH-5000", "EU12", 4, 210, 285],
+    ["MS-12K-2Z", "CT88", 7, 720, 890],
+    ["IDF-150", "DF77", 9, 85, 130],
+    ["TSTAT-D7", "DT40", 8, 58, 95],
+    ["FM-1/3HP", "FM22", 3, 74, 110],
   ];
+  const equipment: Equipment[] = [];
+  models.forEach(([model, prefix, count, buyPrice, sellPrice], m) => {
+    for (let i = 0; i < count; i++) {
+      const date = addDays(addMonths(today, -7), m * 9 + Math.floor(i / 3) * 21);
+      equipment.push({
+        id: `E-${String(equipment.length + 1).padStart(3, "0")}`, date, invoiceNo: `SUP-${4100 + m * 10 + Math.floor(i / 3)}`, po: `PO-${880 + m * 10 + Math.floor(i / 3)}`,
+        model, serial: `${prefix}-${String(10418 + i * 37 + m * 501)}`, customerAddress: "", date2: null, installationDate: null, notes: "",
+        tradeInAllowance: null, coolCash: null, warrantyRegistration: "", buyPrice, sellPrice, soldOnInvoice: null,
+      });
+    }
+  });
+  // Two units sold before this app, as they would come from the client's old sheet.
+  const old = (model: string, serial: string, customer: Customer, tradeIn: number | null, coolCash: number | null, warranty: string): Equipment => ({
+    id: `E-${String(equipment.length + 1).padStart(3, "0")}`, date: addMonths(today, -16), invoiceNo: "SUP-3870", po: "PO-702", model, serial,
+    customerAddress: customer.address, date2: customer.saleDate, installationDate: customer.installationDate, notes: "From the old sheet",
+    tradeInAllowance: tradeIn, coolCash, warrantyRegistration: warranty, buyPrice: null, sellPrice: null, soldOnInvoice: null,
+  });
+  equipment.push(old("HP-24K-WM", "WH31-99120", customers[0], 300, 150, "Registered"));
+  equipment.push(old("FUR-80K-96", "FN80-55301", customers[2], 450, null, ""));
 
-  // [service, type, labour charge, equipment used, technician]
+  // [service, type, labour charge, model used, technician]
   const catalogue: [string, ServiceType, number, string | null, string][] = [
     ["AC repair", "Repair", 280, null, "T-1"],
-    ["Heat pump install", "Installation", 850, "E-01", "T-2"],
+    ["Heat pump install", "Installation", 850, "HP-24K-WM", "T-2"],
     ["Annual maintenance", "Maintenance", 165, null, "T-1"],
-    ["Fan motor repair", "Repair", 220, "E-06", "T-2"],
-    ["Mini-split install", "Installation", 780, "E-03", "T-3"],
-    ["Thermostat install", "Installation", 140, "E-05", "T-3"],
+    ["Fan motor repair", "Repair", 220, "FM-1/3HP", "T-2"],
+    ["Mini-split install", "Installation", 780, "MS-12K-2Z", "T-3"],
+    ["Thermostat install", "Installation", 140, "TSTAT-D7", "T-3"],
     ["Furnace repair", "Repair", 360, null, "T-1"],
     ["Generator inspection", "Other", 190, null, "T-2"],
-    ["Unit heater install", "Installation", 320, "E-02", "T-3"],
+    ["Unit heater install", "Installation", 320, "EUH-5000", "T-3"],
     ["AC tune-up", "Maintenance", 130, null, "T-1"],
-    ["Duct fan replacement", "Repair", 210, "E-04", "T-2"],
+    ["Duct fan replacement", "Repair", 210, "IDF-150", "T-2"],
   ];
+  const reserved = new Set<string>();
+  const freeUnit = (model: string | null) =>
+    model ? equipment.find((e) => e.model === model && !e.customerAddress && !e.installationDate && !reserved.has(e.id)) : undefined;
 
   const jobs: Job[] = [];
   const invoices: Invoice[] = [];
@@ -69,24 +115,33 @@ export function seed(): Db {
     for (let i = 0; i < count; i++) {
       const date = addDays(start, Math.floor((i * 30) / count));
       if (date > end) break;
-      const [service, type, charge, part, technicianId] = catalogue[n % catalogue.length];
-      const customerId = customers[(n * 3) % customers.length].id;
+      const [service, type, charge, model, technicianId] = catalogue[n % catalogue.length];
+      const customer = customers[(n * 3) % customers.length];
       n++;
+      const unit = freeUnit(model);
+      if (unit) reserved.add(unit.id);
       const job: Job = {
-        id: `J-${2000 + n}`, customerId, technicianId, service, type, date, charge, status: "Completed", notes: "",
-        parts: part ? [{ equipmentId: part, quantity: 1 }] : [],
+        id: `J-${2000 + n}`, customerId: customer.id, technicianId, service, type, date, charge, status: "Completed", notes: "",
+        parts: unit ? [{ equipmentId: unit.id }] : [],
       };
       jobs.push(job);
 
       const age = daysBetween(date, today);
       if (age <= 3) continue; // the newest jobs are still waiting for an invoice
-      const item = equipment.find((e) => e.id === part);
+      const id = `INV-${1000 + invoices.length + 1}`;
       const lines = [{ description: `${service} – labour`, equipmentId: null as string | null, quantity: 1, unitPrice: charge, unitCost: 0 }];
-      if (item) lines.push({ description: item.name, equipmentId: item.id, quantity: 1, unitPrice: item.sellPrice, unitCost: item.buyPrice });
+      if (unit) {
+        lines.push({ description: `${unit.model} · S/N ${unit.serial}`, equipmentId: unit.id, quantity: 1, unitPrice: unit.sellPrice ?? 0, unitCost: unit.buyPrice ?? 0 });
+        Object.assign(unit, {
+          soldOnInvoice: id, customerAddress: customer.address, date2: date,
+          installationDate: type === "Installation" ? date : null, warrantyRegistration: n % 3 ? "Registered" : "",
+          tradeInAllowance: type === "Installation" && n % 4 === 0 ? 200 : null, coolCash: type === "Installation" && n % 5 === 0 ? 100 : null,
+        });
+      }
       const total = sum(lines, (l) => l.quantity * l.unitPrice);
       const share = age > 40 ? 1 : n % 4 === 0 ? 0 : n % 4 === 1 ? 0.5 : 1;
       invoices.push({
-        id: `INV-${1000 + invoices.length + 1}`, jobId: job.id, customerId, issueDate: date, dueDate: addDays(date, 14), lines, taxRate: 0, cancelled: false,
+        id, jobId: job.id, customerId: customer.id, issueDate: date, dueDate: addDays(date, 14), lines, taxRate: 0, cancelled: false,
         payments: share ? [{ id: `P-${invoices.length + 1}`, date: addDays(date, Math.min(age, 5)), amount: round2(total * share), method: n % 2 ? "Card" : "Bank transfer" }] : [],
       });
     }
@@ -117,10 +172,11 @@ export function seed(): Db {
   }));
 
   return {
-    users: demoLogins.map(({ password, ...u }, i) => ({ id: `U-${i + 1}`, ...u, passwordHash: hashPassword(password) })),
-    sessions: [], customers, technicians, equipment, jobs, invoices, appointments, expenses,
+    ...empty(),
+    users: demoLogins.map(({ password, ...u }, i) => ({ id: `U-${i + 1}`, ...u, passwordHash: hashPassword(password), sessionVersion: 0 })),
+    customers, technicians, equipment, jobs, invoices, appointments, expenses,
     counters: {
-      C: customers.length, T: technicians.length, E: equipment.length, J: 2000 + n, INV: 1000 + invoices.length,
+      U: demoLogins.length, C: customers.length, T: technicians.length, E: equipment.length, J: 2000 + n, INV: 1000 + invoices.length,
       P: invoices.length, A: 300 + appointments.length, X: expenses.length,
     },
   };

@@ -6,5 +6,7 @@ export function hashPassword(password: string) {
 }
 export function verifyPassword(password: string, stored: string) {
   const [salt, hash] = stored.split(":");
-  return timingSafeEqual(scryptSync(password, salt, 32), Buffer.from(hash, "hex"));
+  const expected = Buffer.from(hash ?? "", "hex");
+  if (!salt || expected.length !== 32) return false;
+  return timingSafeEqual(scryptSync(password, salt, 32), expected);
 }

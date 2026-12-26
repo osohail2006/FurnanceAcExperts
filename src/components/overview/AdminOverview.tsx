@@ -8,8 +8,7 @@ import { sum } from "@/lib/billing";
 import { formatMonth, formatRange, today as getToday } from "@/lib/dates";
 import { money, plural } from "@/lib/format";
 import { RANGES, resolveRange } from "@/lib/range";
-import { listEquipment } from "@/server/data/equipment";
-import { lowStock, monthlyPerformance, openDues, periodSummary, uninvoicedJobs } from "@/server/data/reports";
+import { monthlyPerformance, openDues, periodSummary, stockSummary, uninvoicedJobs } from "@/server/data/reports";
 
 const icon = (paths: React.ReactNode) => <svg className="k-ico" viewBox="0 0 24 24" aria-hidden="true">{paths}</svg>;
 const signed = (n: number, text: string) => `${n >= 0 ? "+" : "-"}${text} vs previous period`;
@@ -17,9 +16,9 @@ const signed = (n: number, text: string) => `${n >= 0 ? "+" : "-"}${text} vs pre
 export default async function AdminOverview({ params }: { params: { range?: string; from?: string; to?: string } }) {
   const today = getToday();
   const range = resolveRange(params, today);
-  const [now, before, months, dues, equipment, low, uninvoiced] = await Promise.all([
+  const [now, before, months, dues, stock, uninvoiced] = await Promise.all([
     periodSummary(range.from, range.to), periodSummary(range.prevFrom, range.prevTo), monthlyPerformance(today),
-    openDues(today), listEquipment(), lowStock(), uninvoicedJobs(),
+    openDues(today), stockSummary(), uninvoicedJobs(),
   ]);
   const overdue = dues.filter((d) => d.status === "Overdue");
   const last = months[months.length - 1];
@@ -28,7 +27,7 @@ export default async function AdminOverview({ params }: { params: { range?: stri
   const alerts = [
     ...(overdue.length ? [{ text: `${plural(overdue.length, "invoice")} overdue (${money(sum(overdue, (d) => d.balance))})`, href: "/invoices?status=Overdue" }] : []),
     ...(uninvoiced.length ? [{ text: `${plural(uninvoiced.length, "completed job")} not invoiced yet`, href: "/invoices/new" }] : []),
-    ...low.map((e) => ({ text: `${e.name}: ${e.quantity ? `${e.quantity} left` : "out of stock"}`, href: `/inventory/${e.id}` })),
+    ...(stock.warrantyMissing ? [{ text: `${plural(stock.warrantyMissing, "sold unit")} without warranty registration`, href: "/inventory?warranty=Not%20registered" }] : []),
   ];
 
   return (
@@ -65,11 +64,11 @@ export default async function AdminOverview({ params }: { params: { range?: stri
             <div><span>Not invoiced</span><b>{uninvoiced.length}</b></div>
           </div>
         </KpiCard>
-        <KpiCard white label="Items in Stock" value={plural(sum(equipment, (e) => e.quantity), "unit")} note={`${low.length} low or out of stock`}
+        <KpiCard white label="Units in Stock" value={plural(stock.inStock, "unit")} note={`${stock.sold} sold, waiting to be installed`}
           icon={icon(<path d="M12 3 3 7.5v9L12 21l9-4.5v-9L12 3ZM3 7.5 12 12l9-4.5M12 12v9" />)}>
           <div className="k-compare">
-            <div><span>Item types</span><b>{equipment.length}</b></div>
-            <div><span>Stock value</span><b>{money(sum(equipment, (e) => e.quantity * e.buyPrice))}</b></div>
+            <div><span>Stock value</span><b>{money(stock.stockValue)}</b></div>
+            <div><span>Warranty to register</span><b>{stock.warrantyMissing}</b></div>
           </div>
         </KpiCard>
         <KpiCard white label="Remaining Dues" value={money(sum(dues, (d) => d.balance))} note={`${plural(dues.length, "open invoice")} · ${overdue.length} overdue`}

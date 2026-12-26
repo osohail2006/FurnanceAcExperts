@@ -5,6 +5,7 @@ import ActionForm from "@/components/forms/ActionForm";
 import Field from "@/components/forms/Field";
 import { demoLogins } from "@/data/seed";
 import { currentUser } from "@/server/auth";
+import { usingDemoData } from "@/server/data/users";
 
 export default async function LoginPage() {
   if (await currentUser()) redirect("/");
@@ -16,8 +17,8 @@ export default async function LoginPage() {
           <Field label="Username" wide><input name="username" required autoComplete="username" autoCapitalize="none" autoFocus /></Field>
           <Field label="Password" wide><input name="password" type="password" required autoComplete="current-password" /></Field>
         </ActionForm>
-        {process.env.NODE_ENV === "development" && (
-          <p className="sub small">Demo logins (development only): {demoLogins.map((d) => `${d.username} / ${d.password}`).join(" · ")}</p>
+        {usingDemoData && (
+          <p className="sub small">Demo data · logins: {demoLogins.map((d) => `${d.username} / ${d.password}`).join(" · ")}</p>
         )}
       </div>
     </main>

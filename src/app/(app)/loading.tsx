@@ -2,6 +2,7 @@
 export default function AppLoading() {
   return (
     <div className="page-loading" aria-busy="true" aria-label="Loading page">
+      <div className="top-progress" />
       <div className="sk sk-eyebrow" />
       <div className="sk sk-title" />
       <div className="sk sk-sub" />

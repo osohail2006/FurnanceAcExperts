@@ -1,7 +1,7 @@
 "use server";
 import { run } from "@/server/action";
 import { createJob, setJobStatus, updateJob } from "@/server/data/jobs";
-import { checkNumber, date, list, number, oneOf, text } from "@/server/form";
+import { date, list, number, oneOf, text } from "@/server/form";
 import { JOB_STATUSES, SERVICE_TYPES, type FormState } from "@/types";
 
 export async function saveJob(_: FormState, fd: FormData): Promise<FormState> {
@@ -15,7 +15,7 @@ export async function saveJob(_: FormState, fd: FormData): Promise<FormState> {
       date: date(fd, "date", "Date"),
       status: oneOf(fd, "status", "Status", JOB_STATUSES),
       charge: number(fd, "charge", "Service charge"),
-      parts: list(fd, "parts").map((p) => ({ equipmentId: String(p.equipmentId), quantity: checkNumber(p.quantity, "Quantity", { min: 1, max: 9999, integer: true }) })),
+      parts: list(fd, "parts").map((p) => ({ equipmentId: String(p.equipmentId ?? "") })).filter((p) => p.equipmentId),
       notes: text(fd, "notes", "Notes", { required: false, max: 2000 }),
     };
     if (id) {
