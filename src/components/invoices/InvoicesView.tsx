@@ -17,6 +17,7 @@ export default function InvoicesView({ invoices, initialStatus }: { invoices: In
       pills={{ options: STATUSES, value: (i) => i.status, initial: initialStatus && STATUSES.includes(initialStatus) ? initialStatus : undefined }}
       selects={[{ label: "Customer", value: (i) => i.customer }]}
       initialSort={{ header: "Issued", desc: true }}
+      rowHref={(i) => `/invoices/${i.id}`}
       columns={[
         { header: "Invoice", cell: (i) => <Link className="link" href={`/invoices/${i.id}`}>{i.id}</Link>, sort: (i) => i.id },
         { header: "Customer", cell: (i) => <b>{i.customer}</b>, sort: (i) => i.customer },

@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { changeJobStatus } from "@/actions/jobs";
-import ActionForm from "@/components/forms/ActionForm";
-import Field, { Options } from "@/components/forms/Field";
+import JobStatusPicker from "@/components/jobs/JobStatusPicker";
 import PageHeader from "@/components/layout/PageHeader";
 import DataTable from "@/components/ui/DataTable";
 import StatusPill from "@/components/ui/StatusPill";
+import TrackRecent from "@/components/ui/TrackRecent";
 import { invoiceStatus, invoiceTotals } from "@/lib/billing";
 import { formatDate, today } from "@/lib/dates";
 import { unitStatus } from "@/lib/equipment";
@@ -18,7 +17,6 @@ import { listEquipment } from "@/server/data/equipment";
 import { getJobInvoice } from "@/server/data/invoices";
 import { getJob } from "@/server/data/jobs";
 import { listTechnicians } from "@/server/data/technicians";
-import { JOB_STATUSES } from "@/types";
 
 export default async function JobPage({ params }: { params: { id: string } }) {
   const user = await requirePage("records");
@@ -29,7 +27,8 @@ export default async function JobPage({ params }: { params: { id: string } }) {
   const units = job.parts.map((p) => equipment.find((e) => e.id === p.equipmentId)).filter((e) => e !== undefined);
   return (
     <>
-      <PageHeader eyebrow={`JOB ${job.id}`} title={job.service} subtitle={`${customer?.name} · ${formatDate(job.date)}`}>
+      <TrackRecent href={`/jobs/${job.id}`} label={`${job.id} · ${job.service}`} sub={customer?.name} kind="job" />
+      <PageHeader back={{ href: "/jobs", label: "Jobs" }} eyebrow={`JOB ${job.id}`} title={job.service} subtitle={`${customer?.name} · ${formatDate(job.date)}`}>
         {!invoice && <Link className="btn ghost" href={`/jobs/${job.id}/edit`}>Edit</Link>}
       </PageHeader>
       <div className="row2">
@@ -54,9 +53,7 @@ export default async function JobPage({ params }: { params: { id: string } }) {
           <div className="cd">
             <h3>Update status</h3>
             {invoice ? <p className="sub small">This job is on invoice {invoice.id}. Cancel the invoice to change its status.</p> : (
-              <ActionForm key={job.status} action={changeJobStatus} submit="Update" hidden={{ id: job.id }}>
-                <Field label="Status" wide><select name="status" defaultValue={job.status}><Options values={JOB_STATUSES} /></select></Field>
-              </ActionForm>
+              <JobStatusPicker id={job.id} status={job.status} />
             )}
           </div>
           {can(user.role, "finance") && (

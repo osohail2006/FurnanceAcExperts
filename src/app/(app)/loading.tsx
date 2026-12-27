@@ -1,4 +1,6 @@
-/** Shown at once while a page loads, so a tab switch never feels frozen. */
+import SlowNotice from "@/components/ui/SlowNotice";
+
+/** Shown at once while a page loads, so a tab switch never feels frozen. After 4 s it says the connection may be slow. */
 export default function AppLoading() {
   return (
     <div className="page-loading" aria-busy="true" aria-label="Loading page">
@@ -13,6 +15,7 @@ export default function AppLoading() {
         <div className="sk sk-kpi" />
       </div>
       <div className="cd"><div className="sk sk-block" /></div>
+      <SlowNotice />
     </div>
   );
 }

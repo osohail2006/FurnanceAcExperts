@@ -17,13 +17,14 @@ import { uninvoicedJobs } from "@/server/data/reports";
 
 export default async function NewInvoicePage({ searchParams }: { searchParams: { job?: string } }) {
   await requirePage("finance");
-  const customer = nameFinder(await listCustomers());
+  const customers = await listCustomers();
+  const customer = nameFinder(customers);
 
   if (!searchParams.job) {
     const jobs = (await uninvoicedJobs()).sort((a, b) => b.date.localeCompare(a.date));
     return (
       <>
-        <PageHeader eyebrow="BILLING" title="New invoice" subtitle="Choose the completed job to invoice." />
+        <PageHeader crumbs={[{ label: "Invoices", href: "/invoices" }, { label: "New invoice" }]} title="New invoice" subtitle="Choose the completed job to invoice." />
         <div className="cd">
           <DataTable rows={jobs} empty="Every completed job has been invoiced." columns={[
             { header: "Job", cell: (j) => <Link className="link" href={`/jobs/${j.id}`}>{j.id}</Link> },
@@ -45,7 +46,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: {
   if (job.status !== "Completed") {
     return (
       <>
-        <PageHeader eyebrow="BILLING" title="New invoice" subtitle={`${customer(job.customerId)} · ${job.service} · ${job.id}`} />
+        <PageHeader back={{ href: "/invoices", label: "Invoices" }} eyebrow="BILLING" title="New invoice" subtitle={`${customer(job.customerId)} · ${job.service} · ${job.id}`} />
         <div className="cd narrow">
           <p>{job.status === "Cancelled" ? "Cancelled jobs can't be invoiced." : `This job is ${job.status.toLowerCase()}. Complete the job before you generate its invoice.`}</p>
           <Link className="btn ghost" href={`/jobs/${job.id}`}>Back to job {job.id}</Link>
@@ -71,10 +72,9 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: {
   ];
   return (
     <>
-      <PageHeader eyebrow="BILLING" title="New invoice" subtitle={`${customer(job.customerId)} · ${job.service} · ${job.id}`} />
-      <div className="cd narrow">
-        <InvoiceForm jobId={job.id} units={units} initialLines={lines} issueDate={today} dueDate={addDays(today, business.paymentTermsDays)} taxRate={business.defaultTaxRate} />
-      </div>
+      <PageHeader crumbs={[{ label: "Invoices", href: "/invoices" }, { label: "New invoice" }]} title="New invoice" subtitle={`${customer(job.customerId)} · ${job.service} · ${job.id}`} />
+      <InvoiceForm jobId={job.id} units={units} initialLines={lines} issueDate={today} dueDate={addDays(today, business.paymentTermsDays)} taxRate={business.defaultTaxRate}
+        billTo={{ name: customer(job.customerId), address: customers.find((c) => c.id === job.customerId)?.address ?? "" }} job={{ id: job.id, service: job.service }} businessName={business.name} />
     </>
   );
 }

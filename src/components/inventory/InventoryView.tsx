@@ -46,13 +46,15 @@ export default function InventoryView({ units, canEdit, initialStatus, initialWa
       rows={units}
       tableClass="sheet"
       search={(u) => `${u.model} ${u.serial} ${u.invoiceNo} ${u.po} ${u.customerAddress} ${u.notes} ${u.warrantyRegistration}`}
-      placeholder="Search model, serial, invoice, PO, address or notes"
+      placeholder="Search model, serial, PO…"
+      noun={["unit", "units"]}
       pills={{ options: UNIT_STATUSES, value: (u) => u.status, initial: initialStatus && (UNIT_STATUSES as readonly string[]).includes(initialStatus) ? initialStatus : undefined }}
       selects={[
         { label: "Model #", value: (u) => u.model || "—" },
         { label: "Warranty", value: (u) => u.warranty, initial: initialWarranty },
       ]}
       initialSort={{ header: "Date", desc: true }}
+      rowHref={canEdit ? (u) => `/inventory/${u.id}` : undefined}
       columns={columns}
     />
   );

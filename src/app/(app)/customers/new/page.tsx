@@ -8,8 +8,8 @@ export default async function NewCustomerPage() {
   const leadSources = (await listCustomers()).map((c) => c.leadSource).filter(Boolean);
   return (
     <>
-      <PageHeader eyebrow="CUSTOMER RECORDS" title="Add customer" subtitle="Only the name is required." />
-      <div className="cd narrow"><CustomerForm leadSources={leadSources} /></div>
+      <PageHeader crumbs={[{ label: "Customers", href: "/customers" }, { label: "New customer" }]} title="Add customer" subtitle="Only the name is required. The card on the right fills in as you type." />
+      <CustomerForm leadSources={leadSources} />
     </>
   );
 }

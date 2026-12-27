@@ -9,6 +9,15 @@ const utc = (s: string) => new Date(`${s.length === 10 ? `${s}T00:00` : s}:00Z`)
 export const today = () =>
   new Intl.DateTimeFormat("en-CA", { timeZone: business.timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
+/** "Saturday, December 27" */
+export const formatLongDate = (date: string) => utc(date).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+
+/** "Good morning" / "Good afternoon" / "Good evening" for the business's current time. */
+export function greeting() {
+  const hour = +new Intl.DateTimeFormat("en-US", { timeZone: business.timeZone, hour: "numeric", hourCycle: "h23" }).format(new Date());
+  return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+}
+
 export const isDate = (s: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(utc(s).getTime()) && utc(s).toISOString().slice(0, 10) === s;
 export const isDateTime = (s: string) => /^.{10}T([01]\d|2[0-3]):[0-5]\d$/.test(s) && isDate(s.slice(0, 10));

@@ -4,6 +4,7 @@ import { today } from "@/lib/dates";
 import { inStock, unitName } from "@/lib/equipment";
 import { money } from "@/lib/format";
 import { jobHolding } from "@/server/data/equipment";
+import { toTrash } from "@/server/data/trash";
 import { UserError } from "@/server/errors";
 import { nextId, read, transaction, type Db } from "@/server/store";
 import type { Invoice, InvoiceLine, Payment } from "@/types";
@@ -55,17 +56,23 @@ export const createInvoice = (input: InvoiceInput) =>
 export const addPayment = (id: string, payment: Omit<Payment, "id">) =>
   transaction((db) => {
     const invoice = find(db, id);
-    if (invoice.cancelled) throw new UserError("This invoice is cancelled.");
-    if (payment.date > today()) throw new UserError("The payment date can't be in the future.");
-    if (payment.date < invoice.issueDate) throw new UserError(`The payment date can't be before the issue date (${invoice.issueDate}).`);
+    if (invoice.cancelled) throw new UserError("This invoice is cancelled, so it can't take payments.", "Record the payment on the job's new invoice.");
+    if (payment.date > today()) throw new UserError("The payment date can't be in the future.", "Pick today or an earlier date.");
+    if (payment.date < invoice.issueDate) throw new UserError(`The payment date can't be before the invoice was issued (${invoice.issueDate}).`, "Pick the issue date or a later one.");
     const { balance } = invoiceTotals(invoice);
-    if (payment.amount > balance) throw new UserError(`Only ${money(balance)} is still owed on this invoice.`);
-    invoice.payments.push({ id: nextId(db, "P"), ...payment });
+    if (balance <= 0) throw new UserError("This invoice is already paid in full.", "Nothing more is owed, so there's no payment to record.");
+    if (payment.amount > balance) throw new UserError(`Only ${money(balance)} is still owed on this invoice.`, `Enter ${money(balance)} or less.`);
+    const paymentId = nextId(db, "P");
+    invoice.payments.push({ ...payment, id: paymentId });
+    return { paymentId, balance: invoiceTotals(invoice).balance };
   });
 export const removePayment = (id: string, paymentId: string) =>
   transaction((db) => {
     const invoice = find(db, id);
+    const payment = invoice.payments.find((p) => p.id === paymentId);
+    if (!payment) throw new UserError("This payment has already been removed.", "Refresh the page to see the current payments.");
     invoice.payments = invoice.payments.filter((p) => p.id !== paymentId);
+    return { payment, undo: toTrash(db, { kind: "payment", record: { invoiceId: id, payment } }) };
   });
 
 /**
@@ -75,12 +82,15 @@ export const removePayment = (id: string, paymentId: string) =>
 export const cancelInvoice = (id: string) =>
   transaction((db) => {
     const invoice = find(db, id);
-    if (invoice.cancelled) throw new UserError("This invoice is already cancelled.");
-    if (invoice.payments.length) throw new UserError("Remove the recorded payments before cancelling this invoice.");
+    if (invoice.cancelled) throw new UserError("This invoice is already cancelled.", "Refresh the page to see its current state.");
+    if (invoice.payments.length) throw new UserError("This invoice has payments recorded on it.", "Remove its payments first (under Payments on this page), then cancel it.");
     invoice.cancelled = true;
+    const units: { id: string; customerAddress: string }[] = [];
     for (const unit of db.equipment) {
       if (unit.soldOnInvoice !== invoice.id) continue;
+      units.push({ id: unit.id, customerAddress: unit.customerAddress });
       unit.soldOnInvoice = null;
       unit.customerAddress = "";
     }
+    return { units: units.length, undo: toTrash(db, { kind: "invoice", record: { invoiceId: invoice.id, units } }) };
   });

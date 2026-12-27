@@ -27,7 +27,7 @@ export default async function SearchPage({ searchParams }: { searchParams: { q?:
   ].filter((g) => g.rows.length);
   return (
     <>
-      <TopBar title="Search" query={query} />
+      <TopBar eyebrow="Workspace" title="Search" subtitle="Customers, jobs, invoices and serial numbers in one place." query={query} />
       {groups.map((g) => (
         <div className="cd" key={g.title}>
           <h3>{g.title} ({g.rows.length})</h3>

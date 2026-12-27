@@ -16,6 +16,7 @@ export default function AppointmentsView({ appointments }: { appointments: Appoi
       pills={{ options: APPOINTMENT_STATUSES, value: (a) => a.status }}
       selects={[{ label: "Technician", value: (a) => a.technician }]}
       initialSort={{ header: "Date & time", desc: true }}
+      rowHref={(a) => `/appointments/${a.id}/edit`}
       columns={[
         { header: "ID", cell: (a) => <Link className="link" href={`/appointments/${a.id}/edit`}>{a.id}</Link>, sort: (a) => a.id },
         { header: "Customer", cell: (a) => <b>{a.customer}</b>, sort: (a) => a.customer },

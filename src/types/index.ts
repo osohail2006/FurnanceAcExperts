@@ -113,3 +113,23 @@ export type Expense = { id: string; date: string; category: ExpenseCategory; des
 
 /** Result of a form submission; `ok` changes on every success so forms can reset. `notice` is a success message. */
 export type FormState = { error?: string; ok?: number; notice?: string };
+
+/** The message that pops up after an action. `fix` says how to put an error right; `undo` is a token for the undo action. */
+export type Toast = { id: string; kind: "success" | "error"; title: string; detail?: string; fix?: string; undo?: string; link?: { label: string; href: string } };
+
+/** One line of the overview's activity feed. `text` follows the person's name: "Sara Ali" + " added customer Lee". */
+export const ACTIVITY_KINDS = ["job", "money", "customer", "appointment", "unit"] as const;
+export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
+export type Activity = { id: string; at: string; by: string; kind: ActivityKind; text: string; href?: string };
+
+/** Settings the owner changes in the app itself. */
+export type Settings = { monthlyGoal: number };
+
+/** A deleted or changed record kept for a few minutes so the toast's Undo can put it back. */
+export type TrashItem = { token: string; expires: number } & (
+  | { kind: "customer"; record: Customer }
+  | { kind: "unit"; record: Equipment }
+  | { kind: "expense"; record: Expense }
+  | { kind: "payment"; record: { invoiceId: string; payment: Payment } }
+  | { kind: "invoice"; record: { invoiceId: string; units: { id: string; customerAddress: string }[] } }
+);

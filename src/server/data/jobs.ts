@@ -83,12 +83,14 @@ export const updateJob = (id: string, input: JobInput) =>
 export const setJobStatus = (id: string, status: JobStatus) =>
   transaction((db) => {
     const job = db.jobs.find((j) => j.id === id);
-    if (!job) throw new UserError("This job no longer exists.");
-    if (job.status === status) return;
+    if (!job) throw new UserError("This job no longer exists.", "Refresh the page to see the current jobs.");
+    const previous = job.status;
+    if (previous === status) return previous;
     assertNotInvoiced(db, id);
     // Re-opening a cancelled job: its units may have been used elsewhere meanwhile.
     const checked = check(db, { ...job, status }, job);
     checkLinkedSlot(db, checked, db.appointments.find((a) => a.jobId === id));
     Object.assign(job, checked);
     syncAppointment(db, job);
+    return previous;
   });

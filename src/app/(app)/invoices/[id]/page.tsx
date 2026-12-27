@@ -6,8 +6,10 @@ import ActionForm from "@/components/forms/ActionForm";
 import Field, { Options } from "@/components/forms/Field";
 import PageHeader from "@/components/layout/PageHeader";
 import DataTable from "@/components/ui/DataTable";
+import PaidStamp from "@/components/invoices/PaidStamp";
 import PrintButton from "@/components/ui/PrintButton";
 import StatusPill from "@/components/ui/StatusPill";
+import TrackRecent from "@/components/ui/TrackRecent";
 import { business } from "@/config/business";
 import { invoiceStatus, invoiceTotals, round2 } from "@/lib/billing";
 import { formatDate, today as getToday } from "@/lib/dates";
@@ -29,11 +31,13 @@ export default async function InvoicePage({ params }: { params: { id: string } }
 
   return (
     <>
+      <TrackRecent href={`/invoices/${invoice.id}`} label={invoice.id} sub={customer?.name} kind="invoice" />
       <div className="no-print">
-        <PageHeader eyebrow="BILLING" title={invoice.id} subtitle={`${customer?.name} · ${job?.service}`}><PrintButton /></PageHeader>
+        <PageHeader back={{ href: "/invoices", label: "Invoices" }} eyebrow="BILLING" title={invoice.id} subtitle={`${customer?.name} · ${job?.service}`}><PrintButton /></PageHeader>
       </div>
       <div className="row2 invoice-row">
         <article className="cd invoice">
+          {status === "Paid" && <PaidStamp invoiceId={invoice.id} date={formatDate(invoice.payments.map((p) => p.date).sort().at(-1) ?? invoice.issueDate)} />}
           <header>
             <div>
               <Image src="/logo.png" alt={business.name} width={260} height={55} priority />

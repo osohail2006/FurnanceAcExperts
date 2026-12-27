@@ -9,7 +9,7 @@ export default async function ImportUnitsPage() {
   await requirePage("manage");
   return (
     <>
-      <PageHeader eyebrow="STOCK" title="Import inventory" subtitle="Bring in the inventory check sheet. One row per unit.">
+      <PageHeader back={{ href: "/inventory", label: "Inventory" }} eyebrow="STOCK" title="Import inventory" subtitle="Bring in the inventory check sheet. One row per unit.">
         <Link className="btn ghost" href="/inventory">Back to inventory</Link>
       </PageHeader>
       <div className="cd narrow">

@@ -35,7 +35,7 @@ export default async function TechniciansPage() {
         </div>
         <div className="cd side">
           <h3>Add technician</h3>
-          <ActionForm action={addTechnician} submit="Add technician">
+          <ActionForm action={addTechnician} submit="Add technician" draft="technician:new">
             <Field label="Name"><input name="name" required maxLength={200} /></Field>
             <Field label="Phone (optional)"><input name="phone" type="tel" maxLength={40} /></Field>
             <fieldset className="lines wide">

@@ -5,9 +5,9 @@ import { hashPassword } from "@/server/password";
 import type { Db } from "@/server/store";
 import { round2, sum } from "@/lib/billing";
 import { addDays, addMonths, daysBetween, monthEnd, monthStart, today as getToday } from "@/lib/dates";
-import type { Appointment, Customer, Equipment, Expense, ExpenseCategory, Invoice, Job, ServiceType, Technician } from "@/types";
+import type { Activity, Appointment, Customer, Equipment, Expense, ExpenseCategory, Invoice, Job, ServiceType, Technician } from "@/types";
 
-const VERSION = 2; // keep equal to DB_VERSION in server/store.ts
+const VERSION = 3; // keep equal to DB_VERSION in server/store.ts
 
 /** Shown on the login page while demo data is in use. */
 export const demoLogins = [
@@ -17,7 +17,7 @@ export const demoLogins = [
 
 const empty = (): Omit<Db, "users"> => ({
   version: VERSION, customers: [], technicians: [], equipment: [], jobs: [], invoices: [], appointments: [], expenses: [],
-  loginAttempts: {}, counters: {},
+  loginAttempts: {}, counters: {}, trash: [], activity: [], settings: { monthlyGoal: 30000 },
 });
 
 /** A new database: no records, one administrator from ADMIN_USERNAME / ADMIN_PASSWORD (and optional ADMIN_NAME). */
@@ -160,7 +160,9 @@ export function demoData(): Db {
   // [day offset, time, minutes, customer, technician, service, type, status]
   const bookings: [number, string, number, number, string, string, ServiceType, Appointment["status"]][] = [
     [-2, "15:00", 60, 6, "T-2", "AC repair", "Repair", "Cancelled"],
+    [0, "08:00", 60, 5, "T-3", "Thermostat check", "Maintenance", "Completed"],
     [0, "10:00", 90, 0, "T-1", "AC repair", "Repair", "Confirmed"],
+    [0, "16:30", 60, 3, "T-1", "AC tune-up", "Maintenance", "Pending"],
     [0, "14:00", 180, 1, "T-2", "Heat pump install", "Installation", "Confirmed"],
     [1, "09:00", 60, 2, "T-1", "Annual maintenance", "Maintenance", "Confirmed"],
     [1, "13:30", 60, 3, "T-3", "Thermostat install", "Installation", "Pending"],
@@ -171,13 +173,33 @@ export function demoData(): Db {
     id: `A-${301 + i}`, customerId: customers[c].id, technicianId, service, type, start: `${addDays(today, day)}T${time}`, minutes, status, notes: "", jobId: null,
   }));
 
+  // A believable recent history for the overview's activity feed, newest first.
+  const ago = (minutes: number) => new Date(Date.now() - minutes * 60000).toISOString();
+  const paid = invoices.filter((i) => i.payments.length).at(-1);
+  const lastInvoice = invoices.at(-1);
+  const waiting = jobs.at(-1);
+  const sold = equipment.find((e) => e.soldOnInvoice && e.warrantyRegistration === "Registered");
+  const [admin, entry] = demoLogins.map((d) => d.name);
+  const story: Omit<Activity, "id">[] = [
+    ...(waiting ? [{ at: ago(12), by: admin, kind: "job" as const, text: `marked job ${waiting.id} Completed`, href: `/jobs/${waiting.id}` }] : []),
+    ...(paid ? [{ at: ago(47), by: admin, kind: "money" as const, text: `recorded a payment of $${paid.payments[0].amount.toLocaleString("en-US")} on ${paid.id}`, href: `/invoices/${paid.id}` }] : []),
+    { at: ago(95), by: entry, kind: "appointment", text: `booked a thermostat install for ${customers[3].name}`, href: "/appointments" },
+    { at: ago(160), by: entry, kind: "customer", text: `added customer ${customers[6].name}`, href: `/customers?id=${customers[6].id}` },
+    ...(lastInvoice ? [{ at: ago(250), by: admin, kind: "money" as const, text: `created invoice ${lastInvoice.id}`, href: `/invoices/${lastInvoice.id}` }] : []),
+    { at: ago(60 * 20), by: admin, kind: "unit", text: "added 3 units of MS-12K-2Z to the inventory", href: "/inventory" },
+    ...(sold ? [{ at: ago(60 * 23), by: entry, kind: "unit" as const, text: `registered the warranty for ${sold.model} · S/N ${sold.serial}`, href: "/inventory" }] : []),
+    { at: ago(60 * 26), by: entry, kind: "customer", text: "imported 7 customers from the old sheet", href: "/customers" },
+    { at: ago(60 * 49), by: admin, kind: "job", text: `created job ${jobs.at(-2)?.id ?? "J-2001"} for ${customers[1].name}`, href: "/jobs" },
+  ];
+  const activity: Activity[] = story.map((a, i) => ({ ...a, id: `ACT-${story.length - i}` }));
+
   return {
     ...empty(),
     users: demoLogins.map(({ password, ...u }, i) => ({ id: `U-${i + 1}`, ...u, passwordHash: hashPassword(password), sessionVersion: 0 })),
-    customers, technicians, equipment, jobs, invoices, appointments, expenses,
+    customers, technicians, equipment, jobs, invoices, appointments, expenses, activity,
     counters: {
       U: demoLogins.length, C: customers.length, T: technicians.length, E: equipment.length, J: 2000 + n, INV: 1000 + invoices.length,
-      P: invoices.length, A: 300 + appointments.length, X: expenses.length,
+      P: invoices.length, A: 300 + appointments.length, X: expenses.length, ACT: activity.length,
     },
   };
 }

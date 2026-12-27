@@ -3,6 +3,8 @@ import { useState } from "react";
 import { generateInvoice } from "@/actions/invoices";
 import ActionForm from "@/components/forms/ActionForm";
 import Field from "@/components/forms/Field";
+import { MoneyInput, Section, SumRow } from "@/components/forms/controls";
+import { formatDate } from "@/lib/dates";
 import { lineTotals, round2 } from "@/lib/billing";
 import { money } from "@/lib/format";
 
@@ -16,9 +18,13 @@ type Props = {
   issueDate: string;
   dueDate: string;
   taxRate: number;
+  /** For the live preview. */
+  billTo: { name: string; address: string };
+  job: { id: string; service: string };
+  businessName: string;
 };
 
-export default function InvoiceForm({ jobId, units, initialLines, issueDate, dueDate, taxRate }: Props) {
+export default function InvoiceForm({ jobId, units, initialLines, issueDate, dueDate, taxRate, billTo, job, businessName }: Props) {
   const [lines, setLines] = useState<Line[]>(initialLines.map((l) => ({ ...l, quantity: String(l.quantity), unitPrice: String(l.unitPrice) })));
   const [tax, setTax] = useState(String(taxRate));
   const change = (i: number, patch: Partial<Line>) => setLines(lines.map((l, n) => (n === i ? { ...l, ...patch } : l)));
@@ -33,9 +39,39 @@ export default function InvoiceForm({ jobId, units, initialLines, issueDate, due
   const chosen = new Set(lines.map((l) => l.equipmentId).filter(Boolean));
 
   return (
-    <ActionForm action={generateInvoice} submit="Generate invoice" disabled={!lines.length} hidden={{ jobId, lines: JSON.stringify(lines) }}>
-      <Field label="Issue date"><input name="issueDate" type="date" required defaultValue={issueDate} /></Field>
-      <Field label="Due date"><input name="dueDate" type="date" required defaultValue={dueDate} /></Field>
+    <ActionForm
+      action={generateInvoice}
+      submit="Generate invoice"
+      disabled={!lines.length}
+      hidden={{ jobId, lines: JSON.stringify(lines) }}
+      summary={(v) => (
+        <>
+          <div className="sum-head"><span>Invoice preview</span><span className="sum-chip">Job {job.id}</span></div>
+          <div className="inv-paper">
+            <div className="ip-top"><b>{businessName}</b><span>INVOICE</span></div>
+            <div className="ip-meta">
+              <div><small>Bill to</small><b>{billTo.name}</b>{billTo.address && <span>{billTo.address}</span>}</div>
+              <div><small>Issued</small><span>{v.get("issueDate") ? formatDate(v.get("issueDate")) : "—"}</span><small>Due</small><span>{v.get("dueDate") ? formatDate(v.get("dueDate")) : "—"}</span></div>
+            </div>
+            <ul className="ip-lines">
+              {lines.map((l, i) => (
+                <li key={i}><span>{l.description || (l.equipmentId === null ? "Labour or other charge" : "Choose a unit")}{numeric[i].quantity > 1 ? ` × ${numeric[i].quantity}` : ""}</span><b>{money(round2(numeric[i].quantity * numeric[i].unitPrice))}</b></li>
+              ))}
+              {!lines.length && <li className="muted"><span>No lines yet</span><b>—</b></li>}
+            </ul>
+            <SumRow label="Subtotal">{money(totals.subtotal)}</SumRow>
+            <SumRow label={`Tax (${Number(tax) || 0}%)`}>{money(totals.tax)}</SumRow>
+            <SumRow label="Total" strong>{money(totals.total)}</SumRow>
+          </div>
+          <SumRow label="Your profit (not on the invoice)">{money(round2(totals.subtotal - cost))}</SumRow>
+        </>
+      )}
+    >
+      <Section n={1} title="Dates">
+        <Field label="Issue date"><input name="issueDate" type="date" required defaultValue={issueDate} /></Field>
+        <Field label="Due date"><input name="dueDate" type="date" required defaultValue={dueDate} /></Field>
+      </Section>
+      <Section n={2} title="What you're charging for" hint={`${job.service} for ${billTo.name}`}>
       <fieldset className="lines wide">
         <legend>Invoice lines</legend>
         <div className="line head"><span>Item</span><span>Qty</span><span>Unit price</span><span>Amount</span><span /></div>
@@ -55,9 +91,11 @@ export default function InvoiceForm({ jobId, units, initialLines, issueDate, due
                 {l.equipmentId === null
                   ? <input aria-label="Quantity" type="number" min="1" step="1" required value={l.quantity} onChange={(e) => change(i, { quantity: e.target.value })} />
                   : <input aria-label="Quantity" value="1" readOnly title="One unit per line" />}
-                <input aria-label="Unit price" type="number" min="0" step="0.01" required value={l.unitPrice} onChange={(e) => change(i, { unitPrice: e.target.value })} />
+                <MoneyInput aria-label="Unit price" required value={l.unitPrice} onChange={(e) => change(i, { unitPrice: e.target.value })} />
                 <b className="num">{money(round2(numeric[i].quantity * numeric[i].unitPrice))}</b>
-                <button type="button" className="btn sm ghost" onClick={() => setLines(lines.filter((_, n) => n !== i))}>Remove</button>
+                <button type="button" className="ur-x" aria-label="Remove line" onClick={() => setLines(lines.filter((_, n) => n !== i))}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+                </button>
               </div>
               {unit && (
                 <small className={unit.buyPrice !== null && numeric[i].unitPrice < unit.buyPrice ? "bad" : undefined}>
@@ -67,18 +105,15 @@ export default function InvoiceForm({ jobId, units, initialLines, issueDate, due
             </div>
           );
         })}
-        <div className="btn-row">
-          <button type="button" className="btn sm ghost" disabled={chosen.size >= units.length} onClick={() => setLines([...lines, { equipmentId: "", description: "", quantity: "1", unitPrice: "0" }])}>+ Unit from inventory</button>
-          <button type="button" className="btn sm ghost" onClick={() => setLines([...lines, { equipmentId: null, description: "", quantity: "1", unitPrice: "0" }])}>+ Labour / other</button>
+        <div className="dz-row">
+          <button type="button" className="dropzone" disabled={chosen.size >= units.length} onClick={() => setLines([...lines, { equipmentId: "", description: "", quantity: "1", unitPrice: "0" }])}><b>+ Unit from inventory</b><small>{units.length - chosen.size} in stock</small></button>
+          <button type="button" className="dropzone" onClick={() => setLines([...lines, { equipmentId: null, description: "", quantity: "1", unitPrice: "0" }])}><b>+ Labour / other</b><small>Any other charge</small></button>
         </div>
       </fieldset>
-      <Field label="Tax rate (%)"><input name="taxRate" type="number" min="0" max="100" step="0.01" required value={tax} onChange={(e) => setTax(e.target.value)} /></Field>
-      <div className="totals">
-        <div className="d-row"><span>Subtotal</span><b>{money(totals.subtotal)}</b></div>
-        <div className="d-row"><span>Tax</span><b>{money(totals.tax)}</b></div>
-        <div className="d-row total"><span>Total</span><b>{money(totals.total)}</b></div>
-        <div className="d-row"><span>Your profit (not shown on invoice)</span><b className="good">{money(round2(totals.subtotal - cost))}</b></div>
-      </div>
+      </Section>
+      <Section n={3} title="Tax">
+        <Field label="Tax rate (%)"><input name="taxRate" type="number" min="0" max="100" step="0.01" required value={tax} onChange={(e) => setTax(e.target.value)} /></Field>
+      </Section>
     </ActionForm>
   );
 }

@@ -4,9 +4,8 @@ import { removeUnit } from "@/actions/inventory";
 import ActionForm from "@/components/forms/ActionForm";
 import UnitForm from "@/components/inventory/UnitForm";
 import PageHeader from "@/components/layout/PageHeader";
-import StatusPill from "@/components/ui/StatusPill";
-import { unitName, unitStatus, warrantyRegistered } from "@/lib/equipment";
-import { money } from "@/lib/format";
+import TrackRecent from "@/components/ui/TrackRecent";
+import { unitName, unitStatus } from "@/lib/equipment";
 import { requirePage } from "@/server/auth";
 import { getEquipment } from "@/server/data/equipment";
 import { listJobs } from "@/server/data/jobs";
@@ -19,26 +18,19 @@ export default async function UnitPage({ params }: { params: { id: string } }) {
   const status = unitStatus(unit);
   return (
     <>
-      <PageHeader eyebrow={`UNIT ${unit.id}`} title={unit.model || "Unit"} subtitle={unitName(unit)}>
-        <Link className="btn ghost" href="/inventory">Back to inventory</Link>
-      </PageHeader>
-      <div className="row2">
-        <div className="cd"><h3>Unit details</h3><UnitForm unit={unit} /></div>
-        <div className="stack">
-          <div className="cd">
-            <h3>Status</h3>
-            <div className="d-row"><span>Status</span><StatusPill status={status} /></div>
-            {status !== "In stock" && <div className="d-row"><span>Warranty</span><StatusPill status={warrantyRegistered(unit) ? "Registered" : "Not registered"} /></div>}
-            {unit.soldOnInvoice && <div className="d-row"><span>Sold on invoice</span><b><Link className="link" href={`/invoices/${unit.soldOnInvoice}`}>{unit.soldOnInvoice}</Link></b></div>}
-            {jobs.map((j) => <div className="d-row" key={j.id}><span>Job</span><b><Link className="link" href={`/jobs/${j.id}`}>{j.id} · {j.service}</Link></b></div>)}
-            <div className="d-row"><span>Cost / sell price</span><b>{unit.buyPrice === null ? "—" : money(unit.buyPrice)} / {unit.sellPrice === null ? "—" : money(unit.sellPrice)}</b></div>
-          </div>
-          <div className="cd">
-            <h3>Delete unit</h3>
-            <p className="sub small">For a unit entered by mistake. Units on an invoice or a job can&apos;t be deleted.</p>
-            <ActionForm action={removeUnit} submit="Delete unit" className="form" buttonClass="btn sm danger" hidden={{ id: unit.id }} confirm={`Delete ${unitName(unit)}?`} />
-          </div>
+      <TrackRecent href={`/inventory/${unit.id}`} label={unitName(unit)} sub={status} kind="unit" />
+      <PageHeader crumbs={[{ label: "Inventory", href: "/inventory" }, { label: unitName(unit) }]} title={unit.model || "Unit"} subtitle={`${unitName(unit)} · ${status}`} />
+      <UnitForm unit={unit} />
+      {(unit.soldOnInvoice || jobs.length > 0) && (
+        <div className="linked">
+          <b>Linked records</b>
+          {unit.soldOnInvoice && <Link className="sum-chip" href={`/invoices/${unit.soldOnInvoice}`}>Sold on {unit.soldOnInvoice} →</Link>}
+          {jobs.map((j) => <Link key={j.id} className="sum-chip" href={`/jobs/${j.id}`}>{j.id} · {j.service} →</Link>)}
         </div>
+      )}
+      <div className="danger-zone">
+        <div><b>Delete this unit</b><span>For a unit entered by mistake. Units on an invoice or a job can&apos;t be deleted.</span></div>
+        <ActionForm action={removeUnit} submit="Delete unit" className="form cancel" buttonClass="btn sm danger" hidden={{ id: unit.id }} confirm={`Delete ${unitName(unit)}?`} />
       </div>
     </>
   );

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 /** Give a column `sort` to make it sortable inside RecordsTable. */
-export type Column<T> = { header: string; cell: (row: T) => ReactNode; sort?: (row: T) => string | number; num?: boolean };
+export type Column<T> = { header: string; cell: (row: T) => ReactNode; sort?: (row: T) => string | number; num?: boolean; className?: string };
 export type Sort = { header: string; desc: boolean };
 type Props<T> = {
   columns: Column<T>[];
@@ -11,12 +11,19 @@ type Props<T> = {
   sort?: Sort | null;
   onSort?: (header: string) => void;
   rowClass?: (row: T) => string | undefined;
-  onRowClick?: (row: T) => void;
+  /** Clicks on links, buttons and fields inside the row are left to them. */
+  onRowClick?: (row: T, e: React.MouseEvent) => void;
+  onRowHover?: (row: T) => void;
   className?: string;
 };
 
-export default function DataTable<T>({ columns, rows, footer, empty = "Nothing here yet.", sort, onSort, rowClass, onRowClick, className }: Props<T>) {
-  const cls = (c?: Column<T>) => (c?.num ? "num" : undefined);
+export default function DataTable<T>({ columns, rows, footer, empty = "Nothing here yet.", sort, onSort, rowClass, onRowClick, onRowHover, className }: Props<T>) {
+  const cls = (c?: Column<T>) => [c?.num && "num", c?.className].filter(Boolean).join(" ") || undefined;
+  const click = (r: T, e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest("a,button,input,select,textarea,label")) return;
+    if (window.getSelection()?.toString()) return; // selecting text to copy, not opening
+    onRowClick?.(r, e);
+  };
   return (
     <table className={className}>
       <thead>
@@ -37,7 +44,7 @@ export default function DataTable<T>({ columns, rows, footer, empty = "Nothing h
       </thead>
       <tbody>
         {rows.map((r, i) => (
-          <tr key={i} className={rowClass?.(r)} onClick={onRowClick ? () => onRowClick(r) : undefined}>
+          <tr key={i} className={rowClass?.(r)} onClick={onRowClick ? (e) => click(r, e) : undefined} onMouseEnter={onRowHover ? () => onRowHover(r) : undefined}>
             {columns.map((c) => <td key={c.header} className={cls(c)}>{c.cell(r)}</td>)}
           </tr>
         ))}

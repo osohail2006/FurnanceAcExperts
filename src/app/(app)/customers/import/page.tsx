@@ -9,7 +9,7 @@ export default async function ImportCustomersPage() {
   await requirePage("records");
   return (
     <>
-      <PageHeader eyebrow="CUSTOMER RECORDS" title="Import customers" subtitle="Bring in the customer list from the old spreadsheet.">
+      <PageHeader back={{ href: "/customers", label: "Customers" }} eyebrow="CUSTOMER RECORDS" title="Import customers" subtitle="Bring in the customer list from the old spreadsheet.">
         <Link className="btn ghost" href="/customers">Back to customers</Link>
       </PageHeader>
       <div className="cd narrow"><ImportForm action={importCustomerRows} columns={customerColumns} what="customers" /></div>

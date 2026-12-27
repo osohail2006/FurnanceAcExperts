@@ -5,5 +5,5 @@ import { requirePage } from "@/server/auth";
 
 export default async function OverviewPage({ searchParams }: { searchParams: { range?: string; from?: string; to?: string } }) {
   const user = await requirePage("records");
-  return can(user.role, "finance") ? <AdminOverview params={searchParams} /> : <StaffOverview />;
+  return can(user.role, "finance") ? <AdminOverview params={searchParams} name={user.name} /> : <StaffOverview name={user.name} />;
 }

@@ -1,5 +1,7 @@
 "use client";
 import { useDeferredValue, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import RowArrow from "@/components/ui/RowArrow";
 import DataTable, { type Column, type Sort } from "@/components/ui/DataTable";
 
 type Props<T> = {
@@ -14,12 +16,30 @@ type Props<T> = {
   initialSort?: Sort;
   rowClass?: (row: T) => string | undefined;
   onRowClick?: (row: T) => void;
+  /** Page a row opens: the whole row becomes clickable and ends in an arrow. Return null for rows that open nothing. */
+  rowHref?: (row: T) => string | null | undefined;
   /** "wide" keeps cells on one line and lets the table scroll sideways (for sheets with many columns). */
   tableClass?: string;
+  /** Shows a count chip after the filters, e.g. ["customer", "customers"] gives "7 customers" or "3 of 7 customers". */
+  noun?: [string, string];
 };
 
 /** Searchable, filterable, sortable table used by every list page. */
-export default function RecordsTable<T>({ rows, columns, search, placeholder, pills, selects = [], initialSort, rowClass, onRowClick, tableClass }: Props<T>) {
+export default function RecordsTable<T>({ rows, columns, search, placeholder, pills, selects = [], initialSort, rowClass, onRowClick, rowHref, tableClass, noun }: Props<T>) {
+  const router = useRouter();
+  const opens = rowHref
+    ? {
+        columns: [...columns, { header: "\u200b", className: "arrow-cell", cell: (r: T) => (rowHref(r) ? <RowArrow /> : null) }],
+        rowClass: (r: T) => [rowClass?.(r), rowHref(r) && "open-row"].filter(Boolean).join(" ") || undefined,
+        onRowClick: (r: T, e: React.MouseEvent) => {
+          const href = rowHref(r);
+          if (!href) return;
+          if (e.ctrlKey || e.metaKey) window.open(href, "_blank");
+          else router.push(href);
+        },
+        onRowHover: (r: T) => { const href = rowHref(r); if (href) router.prefetch(href); },
+      }
+    : null;
   const [query, setQuery] = useState("");
   const [pill, setPill] = useState(pills?.initial ?? "All");
   const [chosen, setChosen] = useState<Record<string, string>>(() => Object.fromEntries(selects.filter((s) => s.initial).map((s) => [s.label, s.initial!])));
@@ -61,14 +81,20 @@ export default function RecordsTable<T>({ rows, columns, search, placeholder, pi
             {options[i].map((o) => <option key={o}>{o}</option>)}
           </select>
         ))}
+        {noun && (
+          <span className="count-chip" aria-live="polite">
+            <b key={shown.length}>{shown.length === rows.length ? rows.length : `${shown.length} of ${rows.length}`}</b> {rows.length === 1 ? noun[0] : noun[1]}
+          </span>
+        )}
       </div>
       <DataTable
         rows={shown}
-        columns={columns}
+        columns={opens?.columns ?? columns}
         sort={sort}
         onSort={(header) => setSort((s) => ({ header, desc: s?.header === header ? !s.desc : false }))}
-        rowClass={rowClass}
-        onRowClick={onRowClick}
+        rowClass={opens?.rowClass ?? rowClass}
+        onRowClick={opens?.onRowClick ?? onRowClick}
+        onRowHover={opens?.onRowHover}
         className={tableClass}
         empty={rows.length ? "Nothing matches your search." : "Nothing here yet."}
       />

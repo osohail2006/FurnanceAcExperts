@@ -1,4 +1,5 @@
 import "server-only";
+import { toTrash } from "@/server/data/trash";
 import { UserError } from "@/server/errors";
 import { nextId, read, transaction, type Db } from "@/server/store";
 import type { Customer } from "@/types";
@@ -25,8 +26,11 @@ export const updateCustomer = (id: string, input: CustomerInput) =>
 export const deleteCustomer = (id: string) =>
   transaction((db) => {
     const used = db.jobs.some((j) => j.customerId === id) || db.appointments.some((a) => a.customerId === id) || db.invoices.some((i) => i.customerId === id);
-    if (used) throw new UserError("This customer has jobs, appointments or invoices, so they can't be deleted.");
+    if (used) throw new UserError("This customer has jobs, appointments or invoices, so they can't be deleted.", "Leave the customer on file. Only customers with no history can be deleted.");
+    const customer = db.customers.find((c) => c.id === id);
+    if (!customer) throw new UserError("This customer has already been deleted.", "Refresh the page to see the current list.");
     db.customers = db.customers.filter((c) => c.id !== id);
+    return { name: customer.name, undo: toTrash(db, { kind: "customer", record: customer }) };
   });
 
 const digits = (s: string) => s.replace(/\D/g, "");

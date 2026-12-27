@@ -6,8 +6,8 @@ export default async function NewUnitPage() {
   await requirePage("manage");
   return (
     <>
-      <PageHeader eyebrow="STOCK" title="Add units" subtitle="One unit per serial number. Everything except a model # or serial # is optional." />
-      <div className="cd narrow"><UnitForm /></div>
+      <PageHeader crumbs={[{ label: "Inventory", href: "/inventory" }, { label: "Add units" }]} title="Add units" subtitle="One unit per serial number. Everything except a model # or serial # is optional." />
+      <UnitForm />
     </>
   );
 }

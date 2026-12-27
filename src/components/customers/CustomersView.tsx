@@ -2,7 +2,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import RecordsTable from "@/components/ui/RecordsTable";
+import RowArrow from "@/components/ui/RowArrow";
 import StatusPill from "@/components/ui/StatusPill";
+import TrackRecent from "@/components/ui/TrackRecent";
 import { formatDate } from "@/lib/dates";
 import { money, plural } from "@/lib/format";
 import type { Customer } from "@/types";
@@ -27,7 +29,8 @@ export default function CustomersView({ customers, initialId }: { customers: Cus
           rows={customers}
           tableClass="wide"
           search={(x) => `${x.name} ${x.phone} ${x.email} ${x.address} ${x.description} ${x.leadSource}`}
-          placeholder="Search name, phone, address, email or description"
+          placeholder="Search name, phone or address"
+          noun={["customer", "customers"]}
           selects={[{ label: "Lead Source", value: (x) => x.leadSource || "—" }]}
           initialSort={{ header: "Sale date", desc: true }}
           rowClass={(x) => (x.id === selectedId ? "cust-row on" : "cust-row")}
@@ -41,12 +44,14 @@ export default function CustomersView({ customers, initialId }: { customers: Cus
             { header: "Ph", cell: (x) => x.phone || "—" },
             { header: "Address", cell: (x) => <span className="clip" title={x.address}>{x.address || "—"}</span>, sort: (x) => x.address },
             { header: "Email ID", cell: (x) => x.email || "—", sort: (x) => x.email },
+            { header: "", className: "arrow-cell", cell: (x) => <RowArrow on={x.id === selectedId} /> },
           ]}
         />
       </div>
 
       {c && (
         <div className="cd cust-detail" key={c.id}>
+          <TrackRecent href={`/customers?id=${c.id}`} label={c.name} sub={c.phone || c.address || undefined} kind="customer" />
           <div className="cust-detail-head">
             <div className="eyebrow-small">CUSTOMER DETAILS</div>
             <button type="button" className="x-btn" aria-label="Close details" onClick={() => setSelectedId(null)}>×</button>

@@ -1,5 +1,6 @@
 import "server-only";
 import { inStock, unitName } from "@/lib/equipment";
+import { toTrash } from "@/server/data/trash";
 import { UserError } from "@/server/errors";
 import { nextId, read, transaction, type Db } from "@/server/store";
 import type { Equipment } from "@/types";
@@ -53,10 +54,11 @@ export const updateUnit = (id: string, input: UnitInput) =>
 export const deleteUnit = (id: string) =>
   transaction((db) => {
     const item = find(db, id);
-    if (item.soldOnInvoice) throw new UserError(`This unit is on invoice ${item.soldOnInvoice}, so it can't be deleted.`);
+    if (item.soldOnInvoice) throw new UserError(`This unit is on invoice ${item.soldOnInvoice}, so it can't be deleted.`, `Cancel invoice ${item.soldOnInvoice} first if the sale didn't happen.`);
     const holder = jobHolding(db, id);
-    if (holder) throw new UserError(`This unit is noted on job ${holder.id}. Remove it from that job first.`);
+    if (holder) throw new UserError(`This unit is noted on job ${holder.id}.`, `Open job ${holder.id}, remove the unit from it, then delete the unit.`);
     db.equipment = db.equipment.filter((e) => e.id !== id);
+    return { name: unitName(item), undo: toTrash(db, { kind: "unit", record: item }) };
   });
 
 /** Adds imported rows in one step. A row whose serial number is already in the inventory is skipped. */

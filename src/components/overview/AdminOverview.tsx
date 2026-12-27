@@ -1,26 +1,32 @@
 import Link from "next/link";
 import TopBar from "@/components/overview/TopBar";
-import UpcomingTable from "@/components/overview/UpcomingTable";
+import DayAndActivity from "@/components/overview/DayAndActivity";
+import GoalRing from "@/components/overview/GoalRing";
 import KpiCard from "@/components/ui/KpiCard";
 import KpiRow from "@/components/ui/KpiRow";
+import FitToWindow from "@/components/ui/FitToWindow";
 import RevenueExpenseChart from "@/components/ui/RevenueExpenseChart";
 import ServiceMixDonut from "@/components/ui/ServiceMixDonut";
 import { sum } from "@/lib/billing";
-import { formatMonth, formatRange, today as getToday } from "@/lib/dates";
+import { formatLongDate, formatMonth, formatRange, greeting, monthStart, today as getToday } from "@/lib/dates";
+import { holdsSlot } from "@/lib/schedule";
+import { listAppointments } from "@/server/data/appointments";
 import { money, plural } from "@/lib/format";
 import { RANGES, resolveRange } from "@/lib/range";
 import { monthlyPerformance, openDues, periodSummary, stockSummary, uninvoicedJobs } from "@/server/data/reports";
+import { getSettings } from "@/server/data/settings";
 
 const icon = (paths: React.ReactNode) => <svg className="k-ico" viewBox="0 0 24 24" aria-hidden="true">{paths}</svg>;
 const signed = (n: number, text: string) => `${n >= 0 ? "+" : "-"}${text} vs previous period`;
 
-export default async function AdminOverview({ params }: { params: { range?: string; from?: string; to?: string } }) {
+export default async function AdminOverview({ params, name }: { params: { range?: string; from?: string; to?: string }; name: string }) {
   const today = getToday();
   const range = resolveRange(params, today);
-  const [now, before, months, dues, stock, uninvoiced] = await Promise.all([
+  const [now, before, months, dues, stock, uninvoiced, thisMonth, settings] = await Promise.all([
     periodSummary(range.from, range.to), periodSummary(range.prevFrom, range.prevTo), monthlyPerformance(today),
-    openDues(today), stockSummary(), uninvoicedJobs(),
+    openDues(today), stockSummary(), uninvoicedJobs(), periodSummary(monthStart(today), today), getSettings(),
   ]);
+  const visitsToday = (await listAppointments()).filter((a) => a.start.startsWith(today) && holdsSlot(a)).length;
   const overdue = dues.filter((d) => d.status === "Overdue");
   const last = months[months.length - 1];
   const profitChange = now.profit - before.profit;
@@ -33,7 +39,19 @@ export default async function AdminOverview({ params }: { params: { range?: stri
 
   return (
     <>
-      <TopBar title="Overview" alerts={alerts} />
+      {/* The first screen: heading, range, boxes and charts fit the window; the charts take the height that is left. */}
+      <div className="fold">
+      <TopBar
+        eyebrow={`Overview · ${formatLongDate(today)}`}
+        title={`${greeting()}, ${name.split(" ")[0]}`}
+        subtitle="Here’s how the business is doing."
+        highlights={[
+          visitsToday ? `${plural(visitsToday, "visit")} still to do today` : "No more visits today",
+          uninvoiced.length ? `${plural(uninvoiced.length, "job")} ready to invoice` : "Every finished job is invoiced",
+          overdue.length ? `${plural(overdue.length, "invoice")} overdue` : "Nothing overdue",
+        ]}
+        alerts={alerts}
+      />
 
       <div className="controls">
         <div className="controls-left">
@@ -82,10 +100,15 @@ export default async function AdminOverview({ params }: { params: { range?: stri
         </KpiCard>
       </KpiRow>
 
-      <div className="row2 dash-row">
+      <FitToWindow className="row2 dash-row">
         <div className="cd">
-          <h3>Revenue &amp; Expense Comparison</h3>
-          <p className="sub small">Last {months.length} months · point at a month for details</p>
+          <div className="chart-head">
+            <div>
+              <h3>Revenue &amp; Expense Comparison</h3>
+              <p className="sub small">Last {months.length} months · point at a month for details</p>
+            </div>
+            <GoalRing revenue={thisMonth.revenue} goal={settings.monthlyGoal} month={formatMonth(today).split(" ")[0]} canEdit />
+          </div>
           <RevenueExpenseChart data={months} />
           <div className="legend">
             <span><i className="sw sw-a" />Monthly Revenue</span>
@@ -98,9 +121,10 @@ export default async function AdminOverview({ params }: { params: { range?: stri
           <p className="sub small">Completed, {formatRange(range.from, range.to)}</p>
           <ServiceMixDonut data={now.serviceMix} />
         </div>
+      </FitToWindow>
       </div>
 
-      <UpcomingTable today={today} />
+      <DayAndActivity today={today} withMoney />
     </>
   );
 }

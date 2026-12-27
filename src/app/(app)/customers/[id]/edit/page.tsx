@@ -13,9 +13,10 @@ export default async function EditCustomerPage({ params }: { params: { id: strin
   const leadSources = (await listCustomers()).map((c) => c.leadSource).filter(Boolean);
   return (
     <>
-      <PageHeader eyebrow="CUSTOMER RECORDS" title={`Edit ${customer.name}`} subtitle="Update this customer's details." />
-      <div className="cd narrow">
-        <CustomerForm customer={customer} leadSources={leadSources} />
+      <PageHeader crumbs={[{ label: "Customers", href: "/customers" }, { label: customer.name, href: `/customers?id=${customer.id}` }, { label: "Edit" }]} title={`Edit ${customer.name}`} subtitle="Update this customer's details." />
+      <CustomerForm customer={customer} leadSources={leadSources} />
+      <div className="danger-zone">
+        <div><b>Delete this customer</b><span>Only possible when they have no jobs, appointments or invoices.</span></div>
         <ActionForm action={removeCustomer} submit="Delete customer" className="form cancel" buttonClass="btn sm danger" hidden={{ id: customer.id }}
           confirm={`Delete ${customer.name}? This only works if they have no jobs, appointments or invoices.`} />
       </div>

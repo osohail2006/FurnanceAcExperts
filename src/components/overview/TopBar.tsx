@@ -2,10 +2,26 @@ import Link from "next/link";
 import SearchBox from "@/components/overview/SearchBox";
 
 export type Alert = { text: string; href: string };
-export default function TopBar({ title, alerts = [], query }: { title: string; alerts?: Alert[]; query?: string }) {
+
+/**
+ * Page heading with search and alerts. `eyebrow` sits above the big title (e.g. "OVERVIEW · SATURDAY, DECEMBER 27"),
+ * `subtitle` under it; `highlights` are a few short facts shown as chips.
+ */
+export default function TopBar({ title, eyebrow, subtitle, highlights = [], alerts = [], query }: { title: string; eyebrow?: string; subtitle?: string; highlights?: string[]; alerts?: Alert[]; query?: string }) {
   return (
     <div className="topbar">
-      <div className="crumb"><span>Workspace</span> / <b>{title}</b></div>
+      <div className="tb-head">
+        {eyebrow && <span className="tb-eyebrow">{eyebrow}</span>}
+        <h1 className="tb-title">{title}</h1>
+        {(subtitle || highlights.length > 0) && (
+          <div className="tb-line">
+            {subtitle && <p className="tb-sub">{subtitle}</p>}
+            {highlights.length > 0 && (
+              <div className="tb-facts">{highlights.map((h, i) => <span key={h} style={{ animationDelay: `${200 + i * 70}ms` }}>{h}</span>)}</div>
+            )}
+          </div>
+        )}
+      </div>
       <div className="topbar-right">
         <SearchBox defaultValue={query} />
         <details className="alerts">

@@ -26,6 +26,7 @@ export default function JobsView({ jobs }: { jobs: JobRow[] }) {
         ...(finance ? [{ label: "Billing", value: (j: JobRow) => j.billing ?? "" }] : []),
       ]}
       initialSort={{ header: "Date", desc: true }}
+      rowHref={(j) => `/jobs/${j.id}`}
       columns={[
         { header: "Job", cell: (j) => <Link className="link" href={`/jobs/${j.id}`}>{j.id}</Link>, sort: (j) => j.id },
         { header: "Customer", cell: (j) => <b>{j.customer}</b>, sort: (j) => j.customer },

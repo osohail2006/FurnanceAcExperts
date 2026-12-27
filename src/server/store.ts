@@ -4,7 +4,7 @@ import os from "os";
 import path from "path";
 import { Pool } from "pg";
 import { demoData, startingData } from "@/data/seed";
-import type { Appointment, Customer, Equipment, Expense, Invoice, Job, Technician, User } from "@/types";
+import type { Activity, Appointment, Customer, Equipment, Expense, Invoice, Job, Settings, Technician, TrashItem, User } from "@/types";
 
 /**
  * All data lives in one document with the shape below. Only files in src/server/data/ may import this.
@@ -30,9 +30,14 @@ export type Db = {
   /** Failed logins per user, for the login attempt limit. */
   loginAttempts: Record<string, { failures: number; lockedUntil: number }>;
   counters: Record<string, number>;
+  /** Recently deleted records, for Undo (kept 10 minutes). */
+  trash: TrashItem[];
+  /** Newest first, at most 500: the overview's activity feed. */
+  activity: Activity[];
+  settings: Settings;
 };
 /** Bump when the shape of Db changes. Demo files with an older version are rebuilt from the demo data. */
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 
 const DATABASE_URL = process.env.DATABASE_URL;
 /** True when using the local demo file instead of a database. */
@@ -164,6 +169,9 @@ function changeFile<T>(change: (db: Db) => T): Promise<T> {
 /** Fills in fields added after a document was first created. */
 function upgrade(db: Db): Db {
   db.loginAttempts ??= {};
+  db.trash ??= [];
+  db.activity ??= [];
+  db.settings ??= { monthlyGoal: 30000 };
   for (const u of db.users) u.sessionVersion ??= 0;
   return db;
 }

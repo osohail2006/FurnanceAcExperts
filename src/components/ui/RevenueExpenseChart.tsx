@@ -1,12 +1,12 @@
 "use client";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { formatMonth } from "@/lib/dates";
 import { money } from "@/lib/format";
 
 export type MonthPoint = { month: string; revenue: number; expenses: number };
 
-const W = 640, H = 236, L = 50, R = 628, T = 12, B = 186;
-const BAR = 18, TIP = 124;
+// Drawn at its real pixel size (measured), so labels stay readable however wide or short the card is.
+const L = 50, T = 12, TIP = 124;
 
 /** A round step giving about four gridlines. */
 function niceStep(span: number) {
@@ -18,6 +18,22 @@ const short = (n: number) => `${n < 0 ? "-" : ""}$${Math.abs(n) >= 1000 ? `${Mat
 
 export default function RevenueExpenseChart({ data }: { data: MonthPoint[] }) {
   const [active, setActive] = useState(data.length - 1);
+  const ref = useRef<SVGSVGElement>(null);
+  const [size, setSize] = useState({ w: 640, h: 236 });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      if (r.width < 50 || r.height < 50) return;
+      setSize((s) => (Math.abs(s.w - r.width) < 1 && Math.abs(s.h - r.height) < 1 ? s : { w: Math.round(r.width), h: Math.round(r.height) }));
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  const W = size.w, H = Math.max(size.h, 110), R = W - 12, B = H - 28;
   const net = data.map((d) => d.revenue - d.expenses);
   const top = Math.max(...data.flatMap((d) => [d.revenue, d.expenses]), 1);
   const bottom = Math.min(0, ...net);
@@ -29,11 +45,12 @@ export default function RevenueExpenseChart({ data }: { data: MonthPoint[] }) {
   const y = (v: number) => B - ((v - lo) / (hi - lo)) * (B - T);
   const group = (R - L) / data.length;
   const cx = (i: number) => L + group * i + group / 2;
+  const BAR = Math.round(Math.min(28, Math.max(12, group * 0.17)));
   const d = data[active];
   const tipX = active < data.length / 2 ? cx(active) + 30 : cx(active) - TIP - 30;
 
   return (
-    <svg className="rc" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Revenue and expenses by month. ${data.map((m) => `${formatMonth(m.month)}: revenue ${money(m.revenue)}, expenses ${money(m.expenses)}`).join("; ")}`}>
+    <svg ref={ref} className="rc" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Revenue and expenses by month. ${data.map((m) => `${formatMonth(m.month)}: revenue ${money(m.revenue)}, expenses ${money(m.expenses)}`).join("; ")}`}>
       <rect className="rc-highlight" x={0} y={T} width={group - 16} height={B - T} rx={4} style={{ transform: `translateX(${cx(active) - group / 2 + 8}px)` }} />
       {ticks.map((t) => (
         <g key={t}>
