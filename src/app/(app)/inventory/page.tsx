@@ -27,6 +27,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: { 
   return (
     <>
       <PageHeader eyebrow="STOCK" title="Equipment inventory" subtitle="Every unit, from the day it comes in to the day it is installed." action={manage ? { label: "+ Add units", href: "/inventory/new" } : undefined}>
+        <a className="btn ghost" href="/export/inventory" download>Export</a>
         {manage && <Link className="btn ghost" href="/inventory/import">Import</Link>}
       </PageHeader>
       <div className="kp kp4">

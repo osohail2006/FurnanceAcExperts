@@ -19,10 +19,12 @@ export async function saveAppointment(_: FormState, fd: FormData): Promise<FormS
       notes: text(fd, "notes", "Notes", { required: false, max: 2000 }),
     };
     if (!input.service) input.service = input.type;
+    let appointmentId = id;
     if (id) await updateAppointment(id, input);
-    else await createAppointment(input);
+    else appointmentId = (await createAppointment({ ...input, leadId: text(fd, "leadId", "Call", { required: false }) || null })).id;
     return {
       toast: id ? "Appointment saved" : "Appointment booked", detail: `${input.service} · ${formatDateTime(input.start)}`, to: `/appointments?week=${input.start.slice(0, 10)}`,
+      link: input.status === "Cancelled" ? undefined : { label: "Send to the technician on WhatsApp →", href: `/appointments/${appointmentId}/edit` },
       log: { kind: "appointment", text: `${id ? "changed the appointment for" : "booked"} ${input.service} on ${formatDateTime(input.start)}`, href: `/appointments?week=${input.start.slice(0, 10)}` },
     };
   });

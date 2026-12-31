@@ -4,7 +4,6 @@ import ActionForm from "@/components/forms/ActionForm";
 import Field from "@/components/forms/Field";
 import { MoneyInput, Section, SumRow } from "@/components/forms/controls";
 import StatusPill from "@/components/ui/StatusPill";
-import { round2 } from "@/lib/billing";
 import { formatDate } from "@/lib/dates";
 import { unitStatus, warrantyRegistered } from "@/lib/equipment";
 import { money, plural } from "@/lib/format";
@@ -44,7 +43,6 @@ export default function UnitForm({ unit }: { unit?: Equipment }) {
             <div className="sum-total">
               <SumRow label="Cost">{cost === null ? "Not set" : money(cost)}</SumRow>
               <SumRow label="Sell price">{price === null ? "Not set" : money(price)}</SumRow>
-              {cost !== null && price !== null && <SumRow label={`Profit${serials.length > 1 ? " each" : ""}`} strong>{money(round2(price - cost))}</SumRow>}
             </div>
           </>
         );
@@ -71,7 +69,7 @@ export default function UnitForm({ unit }: { unit?: Equipment }) {
         <Field label="Installation date"><input name="installationDate" type="date" defaultValue={unit?.installationDate ?? ""} /></Field>
         <Field label="Warranty registration" hint='"Registered", a date or a number'><input name="warrantyRegistration" maxLength={200} defaultValue={unit?.warrantyRegistration} /></Field>
       </Section>
-      <Section n={4} title="Money" hint="Cost and sell price are admin-only and optional; they drive profit and invoice prices.">
+      <Section n={4} title="Money" hint="Admin only and optional. The sell price is suggested on invoices.">
         <Field label="Cost" hint="What you paid"><MoneyInput big name="buyPrice" defaultValue={v(unit?.buyPrice)} /></Field>
         <Field label="Sell price" hint="Suggested on invoices"><MoneyInput big name="sellPrice" defaultValue={v(unit?.sellPrice)} /></Field>
         <Field label="Trade in allowance"><MoneyInput name="tradeInAllowance" defaultValue={v(unit?.tradeInAllowance)} /></Field>

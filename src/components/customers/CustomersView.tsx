@@ -11,6 +11,8 @@ import type { Customer } from "@/types";
 
 export type CustomerRow = Customer & {
   history: { id: string; service: string; date: string; technician: string; charge: number; status: string }[];
+  /** Units this customer has under warranty. */
+  units: { id: string; name: string; until: string; status: string }[];
   /** Admin only; absent for data entry. */
   billing?: { billed: number; balance: number; invoices: { id: string; date: string; total: number; status: string }[] };
 };
@@ -27,7 +29,6 @@ export default function CustomersView({ customers, initialId }: { customers: Cus
       <div className="cd">
         <RecordsTable
           rows={customers}
-          tableClass="wide"
           search={(x) => `${x.name} ${x.phone} ${x.email} ${x.address} ${x.description} ${x.leadSource}`}
           placeholder="Search name, phone or address"
           noun={["customer", "customers"]}
@@ -36,12 +37,12 @@ export default function CustomersView({ customers, initialId }: { customers: Cus
           rowClass={(x) => (x.id === selectedId ? "cust-row on" : "cust-row")}
           onRowClick={(x) => setSelectedId((id) => (id === x.id ? null : x.id))}
           columns={[
-            { header: "Name", cell: (x) => <button type="button" className="row-btn" aria-expanded={x.id === selectedId}>{x.name}</button>, sort: (x) => x.name },
-            { header: "Sale date", cell: (x) => day(x.saleDate), sort: (x) => x.saleDate ?? "" },
+            { header: "Name", card: "title", cell: (x) => <button type="button" className="row-btn" aria-expanded={x.id === selectedId}>{x.name}</button>, sort: (x) => x.name },
+            { header: "Sale date", card: "side", cell: (x) => day(x.saleDate), sort: (x) => x.saleDate ?? "" },
             { header: "Installation date", cell: (x) => day(x.installationDate), sort: (x) => x.installationDate ?? "" },
-            { header: "Description", cell: (x) => <span className="clip" title={x.description}>{x.description || "—"}</span>, sort: (x) => x.description },
+            { header: "Description", card: "sub", cell: (x) => <span className="clip" title={x.description}>{x.description || "—"}</span>, sort: (x) => x.description },
             { header: "Lead Source", cell: (x) => x.leadSource || "—", sort: (x) => x.leadSource },
-            { header: "Ph", cell: (x) => x.phone || "—" },
+            { header: "Ph", card: "side2", cell: (x) => x.phone || "—" },
             { header: "Address", cell: (x) => <span className="clip" title={x.address}>{x.address || "—"}</span>, sort: (x) => x.address },
             { header: "Email ID", cell: (x) => x.email || "—", sort: (x) => x.email },
             { header: "", className: "arrow-cell", cell: (x) => <RowArrow on={x.id === selectedId} /> },
@@ -73,6 +74,18 @@ export default function CustomersView({ customers, initialId }: { customers: Cus
             <>
               <div className="d-row"><span>Total billed</span><b>{money(c.billing.billed)}</b></div>
               <div className="d-row"><span>Remaining dues</span><b className={c.billing.balance ? "bad" : "good"}>{money(c.billing.balance)}</b></div>
+            </>
+          )}
+
+          {c.units.length > 0 && (
+            <>
+              <h3 className="cust-sec">Under warranty</h3>
+              {c.units.map((u) => (
+                <div className="d-row" key={u.id}>
+                  <span><Link className="link" href={`/maintenance/${u.id}`}>{u.name}</Link><br />until {formatDate(u.until)}</span>
+                  <StatusPill status={u.status} />
+                </div>
+              ))}
             </>
           )}
 

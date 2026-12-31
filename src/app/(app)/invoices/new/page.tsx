@@ -27,12 +27,12 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: {
         <PageHeader crumbs={[{ label: "Invoices", href: "/invoices" }, { label: "New invoice" }]} title="New invoice" subtitle="Choose the completed job to invoice." />
         <div className="cd">
           <DataTable rows={jobs} empty="Every completed job has been invoiced." columns={[
-            { header: "Job", cell: (j) => <Link className="link" href={`/jobs/${j.id}`}>{j.id}</Link> },
-            { header: "Customer", cell: (j) => <b>{customer(j.customerId)}</b> },
-            { header: "Service", cell: (j) => j.service },
-            { header: "Date", cell: (j) => formatDate(j.date) },
-            { header: "Charge", cell: (j) => money(j.charge), num: true },
-            { header: "Action", cell: (j) => <Link className="link" href={`/invoices/new?job=${j.id}`}>Invoice this job →</Link> },
+            { header: "Job", card: "sub", cell: (j) => <Link className="link" href={`/jobs/${j.id}`}>{j.id}</Link> },
+            { header: "Customer", card: "title", cell: (j) => <b>{customer(j.customerId)}</b> },
+            { header: "Service", card: "sub", cell: (j) => j.service },
+            { header: "Date", card: "side2", cell: (j) => formatDate(j.date) },
+            { header: "Charge", card: "side", cell: (j) => money(j.charge), num: true },
+            { header: "Action", card: "sub", cell: (j) => <Link className="link" href={`/invoices/new?job=${j.id}`}>Invoice this job →</Link> },
           ]} />
         </div>
       </>
@@ -61,7 +61,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: {
   const held = new Set(jobs.filter((j) => j.id !== job.id && j.status !== "Cancelled" && !invoiced.has(j.id)).flatMap((j) => j.parts.map((p) => p.equipmentId)));
   const units = equipment
     .filter((e) => inStock(e) && !held.has(e.id))
-    .map((e) => ({ id: e.id, name: unitName(e), buyPrice: e.buyPrice, sellPrice: e.sellPrice }))
+    .map((e) => ({ id: e.id, name: unitName(e), sellPrice: e.sellPrice }))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const lines = [
     { equipmentId: null, description: `${job.service} – labour`, quantity: 1, unitPrice: job.charge },

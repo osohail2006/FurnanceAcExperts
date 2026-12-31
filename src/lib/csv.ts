@@ -68,3 +68,12 @@ export function parseMoney(raw: string): number | null | undefined {
   if (!Number.isFinite(n)) return undefined;
   return Math.round((negative ? -n : n) * 100) / 100;
 }
+
+/** Rows as CSV text. Text that a spreadsheet would run as a formula gets a ' in front; phone numbers like +1 416... stay as they are. */
+export const toCsv = (rows: (string | number | null | undefined)[][]) =>
+  rows.map((row) => row.map((v) => {
+    if (v === null || v === undefined) return "";
+    if (typeof v === "number") return String(v);
+    const s = /^[=@\t\r]/.test(v) || (/^[+-]/.test(v) && !/^[+-][\d\s().-]*$/.test(v)) ? `'${v}` : v;
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  }).join(",")).join("\r\n");

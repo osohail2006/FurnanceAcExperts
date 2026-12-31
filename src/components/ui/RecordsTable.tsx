@@ -18,13 +18,16 @@ type Props<T> = {
   onRowClick?: (row: T) => void;
   /** Page a row opens: the whole row becomes clickable and ends in an arrow. Return null for rows that open nothing. */
   rowHref?: (row: T) => string | null | undefined;
-  /** "wide" keeps cells on one line and lets the table scroll sideways (for sheets with many columns). */
+  /** "sheet" is the compact style for sheets with many columns. */
   tableClass?: string;
   /** Shows a count chip after the filters, e.g. ["customer", "customers"] gives "7 customers" or "3 of 7 customers". */
   noun?: [string, string];
 };
 
-/** Searchable, filterable, sortable table used by every list page. */
+/** Rows drawn at a time; the rest follow with "Show more", so long lists open fast. */
+const PAGE = 50;
+
+/** Searchable, filterable, sortable table used by every list page. Turns into cards when there is no room for a table. */
 export default function RecordsTable<T>({ rows, columns, search, placeholder, pills, selects = [], initialSort, rowClass, onRowClick, rowHref, tableClass, noun }: Props<T>) {
   const router = useRouter();
   const opens = rowHref
@@ -44,6 +47,12 @@ export default function RecordsTable<T>({ rows, columns, search, placeholder, pi
   const [pill, setPill] = useState(pills?.initial ?? "All");
   const [chosen, setChosen] = useState<Record<string, string>>(() => Object.fromEntries(selects.filter((s) => s.initial).map((s) => [s.label, s.initial!])));
   const [sort, setSort] = useState<Sort | null>(initialSort ?? null);
+
+  // Cards have little room: the filters wait behind one button there.
+  const [tools, setTools] = useState(false);
+  const active = (pill !== "All" ? 1 : 0) + Object.values(chosen).filter(Boolean).length;
+
+  const [limit, setLimit] = useState(PAGE);
 
   const deferredQuery = useDeferredValue(query);
   const q = deferredQuery.trim().toLowerCase();
@@ -67,9 +76,12 @@ export default function RecordsTable<T>({ rows, columns, search, placeholder, pi
   const options = useMemo(() => selects.map((s) => Array.from(new Set(rows.map(s.value))).sort()), [rows, selects]);
 
   return (
-    <>
-      <div className="cust-tools">
+    <div className="rt">
+      <div className={`cust-tools${tools ? " open" : ""}`}>
         <input className="cust-search" type="search" aria-label={placeholder} placeholder={placeholder} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <button type="button" className={`tools-btn${active ? " on" : ""}`} aria-expanded={tools} onClick={() => setTools(!tools)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg>{active ? `Filters (${active})` : "Filters"}
+        </button>
         {pills && ["All", ...pills.options].map((p) => (
           <button key={p} type="button" aria-pressed={pill === p} className={`cust-pill${pill === p ? " on" : ""}`} onClick={() => setPill(p)}>
             {p === "All" ? `All ${rows.length}` : p}
@@ -81,6 +93,11 @@ export default function RecordsTable<T>({ rows, columns, search, placeholder, pi
             {options[i].map((o) => <option key={o}>{o}</option>)}
           </select>
         ))}
+        {/* Cards have no headings to click, so they sort from here. */}
+        <select className="cust-pill sort-m" aria-label="Sort by" value={sort ? `${sort.header}|${sort.desc ? 1 : 0}` : ""} onChange={(e) => { const [header, d] = e.target.value.split("|"); setSort({ header, desc: d === "1" }); }}>
+          {!sort && <option value="">Sort</option>}
+          {columns.filter((c) => c.sort).flatMap((c) => [<option key={`${c.header}|0`} value={`${c.header}|0`}>{c.header} ↑</option>, <option key={`${c.header}|1`} value={`${c.header}|1`}>{c.header} ↓</option>])}
+        </select>
         {noun && (
           <span className="count-chip" aria-live="polite">
             <b key={shown.length}>{shown.length === rows.length ? rows.length : `${shown.length} of ${rows.length}`}</b> {rows.length === 1 ? noun[0] : noun[1]}
@@ -88,17 +105,18 @@ export default function RecordsTable<T>({ rows, columns, search, placeholder, pi
         )}
       </div>
       <DataTable
-        rows={shown}
+        rows={shown.length > limit ? shown.slice(0, limit) : shown}
         columns={opens?.columns ?? columns}
         sort={sort}
         onSort={(header) => setSort((s) => ({ header, desc: s?.header === header ? !s.desc : false }))}
         rowClass={opens?.rowClass ?? rowClass}
         onRowClick={opens?.onRowClick ?? onRowClick}
         onRowHover={opens?.onRowHover}
-        className={tableClass}
+        className={`rec ${tableClass ?? ""}`}
         empty={rows.length ? "Nothing matches your search." : "Nothing here yet."}
       />
-      <p className="sub small table-foot">Showing {shown.length} of {rows.length}</p>
-    </>
+      {shown.length > limit && <button type="button" className="btn ghost more-btn" onClick={() => setLimit(limit + PAGE)}>Show {Math.min(PAGE, shown.length - limit)} more</button>}
+      <p className="sub small table-foot">Showing {Math.min(limit, shown.length)} of {shown.length === rows.length ? rows.length : `${shown.length} found, ${rows.length} in all`}</p>
+    </div>
   );
 }

@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { endSession, startSession } from "@/server/auth";
 import { checkLogin } from "@/server/data/users";
-import { flash } from "@/server/toast";
+import { flash, welcomeNext } from "@/server/toast";
 import type { FormState } from "@/types";
 
 export async function login(_: FormState, fd: FormData): Promise<FormState> {
@@ -18,7 +18,7 @@ export async function login(_: FormState, fd: FormData): Promise<FormState> {
     return { error: result.error };
   }
   await startSession(result.user.id);
-  flash({ kind: "success", title: `Welcome back, ${result.user.name.split(" ")[0]}` });
+  welcomeNext();
   redirect("/");
 }
 export async function logout() {

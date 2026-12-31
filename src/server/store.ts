@@ -1,10 +1,10 @@
 import "server-only";
-import { mkdir, readFile, rename, writeFile } from "fs/promises";
+import { copyFile, mkdir, readFile, rename, writeFile } from "fs/promises";
 import os from "os";
 import path from "path";
 import { Pool } from "pg";
 import { demoData, startingData } from "@/data/seed";
-import type { Activity, Appointment, Customer, Equipment, Expense, Invoice, Job, Settings, Technician, TrashItem, User } from "@/types";
+import type { Activity, Appointment, Customer, Equipment, Expense, Invoice, Job, Lead, PhoneData, QuickBooksConnection, ServiceVisit, Settings, Technician, TrashItem, User } from "@/types";
 
 /**
  * All data lives in one document with the shape below. Only files in src/server/data/ may import this.
@@ -20,12 +20,16 @@ import type { Activity, Appointment, Customer, Equipment, Expense, Invoice, Job,
 export type Db = {
   version: number;
   users: User[];
+  leads: Lead[];
   customers: Customer[];
   technicians: Technician[];
   equipment: Equipment[];
   jobs: Job[];
+  /** Yearly services recorded by hand; the rest come from jobs. */
+  services: ServiceVisit[];
   invoices: Invoice[];
   appointments: Appointment[];
+  /** No page shows these for now; kept so nothing recorded is lost. */
   expenses: Expense[];
   /** Failed logins per user, for the login attempt limit. */
   loginAttempts: Record<string, { failures: number; lockedUntil: number }>;
@@ -35,9 +39,13 @@ export type Db = {
   /** Newest first, at most 500: the overview's activity feed. */
   activity: Activity[];
   settings: Settings;
+  /** Calls from the phone system and the state of that connection. */
+  phone: PhoneData;
+  /** Null = not connected. */
+  quickbooks: QuickBooksConnection | null;
 };
 /** Bump when the shape of Db changes. Demo files with an older version are rebuilt from the demo data. */
-export const DB_VERSION = 3;
+export const DB_VERSION = 5;
 
 const DATABASE_URL = process.env.DATABASE_URL;
 /** True when using the local demo file instead of a database. */
@@ -137,7 +145,8 @@ async function loadFile(): Promise<Db> {
   }
   const db = JSON.parse(text) as Db;
   if (db.version !== DB_VERSION) {
-    console.warn(`[store] ${FILE} is from an older version of the app; replacing it with fresh demo data.`);
+    console.warn(`[store] ${FILE} is from an older version of the app; replacing it with fresh demo data (the old one is kept as db-v${db.version}.json).`);
+    await copyFile(FILE, path.join(path.dirname(FILE), `db-v${db.version}.json`)).catch(() => {});
     const fresh = demoData();
     await saveFile(fresh);
     return fresh;
@@ -172,7 +181,18 @@ function upgrade(db: Db): Db {
   db.trash ??= [];
   db.activity ??= [];
   db.settings ??= { monthlyGoal: 30000 };
+  db.leads ??= [];
+  db.services ??= [];
+  db.phone ??= { calls: [], live: [], ignored: [], lastSyncAt: null, lastError: null, webhook: null };
+  db.quickbooks ??= null;
+  for (const i of db.invoices) i.quickbooks ??= null;
   for (const u of db.users) u.sessionVersion ??= 0;
+  for (const e of db.equipment) e.warranty ??= null;
+  for (const a of db.appointments) a.leadId ??= null;
+  for (const j of db.jobs) {
+    j.serviced ??= [];
+    for (const p of j.parts) p.warrantyYears ??= 0;
+  }
   return db;
 }
 

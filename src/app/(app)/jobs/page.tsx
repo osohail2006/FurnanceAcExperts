@@ -19,7 +19,7 @@ export default async function JobsPage() {
   const billing = new Map(invoices.filter((i) => !i.cancelled).map((i) => [i.jobId, invoiceStatus(i, today)]));
   return (
     <>
-      <PageHeader eyebrow="SERVICE JOBS" title="Service jobs" subtitle="Track what was done, for whom, by which technician." action={{ label: "+ New job", href: "/jobs/new" }} />
+      <PageHeader eyebrow="SERVICE JOBS" title="Service jobs" subtitle="Track what was done, for whom, by which technician." action={{ label: "+ New job", href: "/jobs/new" }}><a className="btn ghost" href="/export/jobs" download>Export</a></PageHeader>
       <div className="cd">
         <JobsView jobs={jobs.map((j) => ({
           id: j.id, customer: customer(j.customerId), service: j.service, type: j.type, technician: technician(j.technicianId), date: j.date, status: j.status, charge: j.charge,

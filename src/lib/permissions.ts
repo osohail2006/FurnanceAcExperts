@@ -1,9 +1,9 @@
 import type { Role } from "@/types";
 
 /**
- * records - view and enter customers, jobs and appointments; view stock counts
- * finance - revenue, expenses, invoices, payments, buy/sell prices, profit
- * manage  - change stock and technicians
+ * records - view and enter leads, customers, jobs, appointments and yearly services; view stock counts
+ * finance - revenue, invoices, payments, buy/sell prices
+ * manage  - change stock, warranties, technicians and users
  */
 export type Permission = "records" | "finance" | "manage";
 

@@ -10,7 +10,7 @@ export const getAppointment = async (id: string) => (await read()).appointments.
 
 export type AppointmentInput = Omit<Appointment, "id" | "jobId">;
 
-function check(db: Db, input: AppointmentInput, previous?: Appointment) {
+function check(db: Db, input: Omit<AppointmentInput, "leadId">, previous?: Appointment) {
   if (!db.customers.some((c) => c.id === input.customerId)) throw new UserError("Choose a customer.");
   const technician = db.technicians.find((t) => t.id === input.technicianId);
   if (!technician || (!technician.active && previous?.technicianId !== technician.id)) throw new UserError("Choose an active technician.");
@@ -22,9 +22,14 @@ function check(db: Db, input: AppointmentInput, previous?: Appointment) {
 export const createAppointment = (input: AppointmentInput) =>
   transaction((db) => {
     check(db, input);
-    db.appointments.push({ id: nextId(db, "A"), ...input, jobId: null });
+    const appointment: Appointment = { id: nextId(db, "A"), ...input, jobId: null };
+    db.appointments.push(appointment);
+    // A visit booked from a call: keep the call open and follow it up on the day of the visit.
+    const lead = db.leads.find((l) => l.id === input.leadId && l.status !== "Landed");
+    if (lead) Object.assign(lead, { status: "Follow up", followUpOn: input.start.slice(0, 10), customerId: input.customerId, lostReason: null, closedOn: null });
+    return appointment;
   });
-export const updateAppointment = (id: string, input: AppointmentInput) =>
+export const updateAppointment = (id: string, input: Omit<AppointmentInput, "leadId">) =>
   transaction((db) => {
     const appointment = db.appointments.find((a) => a.id === id);
     if (!appointment) throw new UserError("This appointment no longer exists.");

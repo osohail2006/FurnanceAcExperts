@@ -11,13 +11,13 @@ import type { Appointment } from "@/types";
 export default async function DayAndActivity({ today, withMoney }: { today: string; withMoney: boolean }) {
   const [appointments, customers, technicians, activity] = await Promise.all([listAppointments(), listCustomers(), listTechnicians(), listActivity(8, withMoney)]);
   const customer = new Map(customers.map((c) => [c.id, c]));
-  const tech = new Map(technicians.map((t) => [t.id, t.name]));
+  const tech = new Map(technicians.map((t) => [t.id, t]));
   const tomorrow = addDays(today, 1);
   const visit = (a: Appointment): Visit => {
     const c = customer.get(a.customerId);
     return {
       id: a.id, start: a.start, minutes: a.minutes, status: a.status, service: a.service, jobId: a.jobId,
-      customer: c?.name ?? "Unknown", phone: c?.phone ?? "", address: c?.address ?? "", technician: tech.get(a.technicianId) ?? "Unassigned",
+      customer: c?.name ?? "Unknown", phone: c?.phone ?? "", address: c?.address ?? "", technician: tech.get(a.technicianId)?.name ?? "Unassigned", techPhone: tech.get(a.technicianId)?.phone ?? "", notes: a.notes,
     };
   };
   const live = appointments.filter((a) => a.status !== "Cancelled").sort((a, b) => a.start.localeCompare(b.start));

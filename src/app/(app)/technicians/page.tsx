@@ -1,4 +1,4 @@
-import { addTechnician, toggleTechnician } from "@/actions/technicians";
+import { addTechnician, saveTechnicianPhone, toggleTechnician } from "@/actions/technicians";
 import ActionForm from "@/components/forms/ActionForm";
 import Field from "@/components/forms/Field";
 import PageHeader from "@/components/layout/PageHeader";
@@ -23,15 +23,19 @@ export default async function TechniciansPage() {
       <div className="row2">
         <div className="cd">
           <DataTable rows={technicians} columns={[
-            { header: "Technician", cell: (t) => <b>{t.name}</b> },
-            { header: "Phone", cell: (t) => t.phone || "—" },
-            { header: "Services", cell: (t) => t.services.join(", ") },
+            { header: "Technician", card: "title", cell: (t) => <b>{t.name}</b> },
+            { header: "Phone", card: "sub", cell: (t) => (
+              <ActionForm key={`${t.id}-${t.phone}`} action={saveTechnicianPhone} submit="Save" className="inline-form phone-form" buttonClass="link-btn" hidden={{ id: t.id }}>
+                <input name="phone" type="tel" maxLength={40} aria-label={`Phone of ${t.name}`} placeholder="416-555-0100" defaultValue={t.phone} />
+              </ActionForm>
+            ) },
+            { header: "Services", card: "sub", cell: (t) => t.services.join(", ") },
             { header: "Next appointment", cell: (t) => { const next = upcoming.find((a) => a.technicianId === t.id); return next ? formatDateTime(next.start) : "—"; } },
             { header: "Jobs done", cell: (t) => jobs.filter((j) => j.technicianId === t.id && j.status === "Completed").length, num: true },
-            { header: "Status", cell: (t) => <StatusPill status={t.active ? "Active" : "Inactive"} /> },
+            { header: "Status", card: "side", cell: (t) => <StatusPill status={t.active ? "Active" : "Inactive"} /> },
             { header: "Action", cell: (t) => <ActionForm action={toggleTechnician} submit={t.active ? "Deactivate" : "Activate"} className="inline" buttonClass="link-btn" hidden={{ id: t.id, active: t.active ? "no" : "yes" }} /> },
           ]} />
-          <p className="sub small table-foot">Inactive technicians keep their history but can&apos;t be booked.</p>
+          <p className="sub small table-foot">Inactive technicians keep their history but can&apos;t be booked. The phone number is used to send appointments on WhatsApp: write it with the area code.</p>
         </div>
         <div className="cd side">
           <h3>Add technician</h3>

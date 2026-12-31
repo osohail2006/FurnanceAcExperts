@@ -1,7 +1,7 @@
 "use server";
 import { run } from "@/server/action";
 import { createJob, setJobStatus, updateJob } from "@/server/data/jobs";
-import { date, list, number, oneOf, text } from "@/server/form";
+import { checkNumber, date, list, number, oneOf, text } from "@/server/form";
 import { JOB_STATUSES, SERVICE_TYPES, type FormState } from "@/types";
 
 export async function saveJob(_: FormState, fd: FormData): Promise<FormState> {
@@ -15,7 +15,8 @@ export async function saveJob(_: FormState, fd: FormData): Promise<FormState> {
       date: date(fd, "date", "Date"),
       status: oneOf(fd, "status", "Status", JOB_STATUSES),
       charge: number(fd, "charge", "Service charge"),
-      parts: list(fd, "parts").map((p) => ({ equipmentId: String(p.equipmentId ?? "") })).filter((p) => p.equipmentId),
+      parts: list(fd, "parts").map((p) => ({ equipmentId: String(p.equipmentId ?? ""), warrantyYears: checkNumber(p.warrantyYears, "Warranty years", { max: 30, integer: true }) })).filter((p) => p.equipmentId),
+      serviced: fd.getAll("serviced").map(String).slice(0, 100),
       notes: text(fd, "notes", "Notes", { required: false, max: 2000 }),
     };
     // "Service provided" is an optional detail on the form; without it the service type names the job.
@@ -24,7 +25,7 @@ export async function saveJob(_: FormState, fd: FormData): Promise<FormState> {
       await updateJob(id, input);
       return { toast: `Job ${id} saved`, detail: input.service, to: `/jobs/${id}`, log: { kind: "job", text: `updated job ${id}`, href: `/jobs/${id}` } };
     }
-    const job = await createJob(input, text(fd, "appointmentId", "Appointment", { required: false }) || null);
+    const job = await createJob(input, text(fd, "appointmentId", "Appointment", { required: false }) || null, text(fd, "leadId", "Call", { required: false }) || null);
     return { toast: `Job ${job.id} created`, detail: `${input.service} · ${input.status}`, to: `/jobs/${job.id}`, log: { kind: "job", text: `created job ${job.id}: ${input.service}`, href: `/jobs/${job.id}` } };
   });
 }

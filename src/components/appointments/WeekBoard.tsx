@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { addDays, formatDay, formatRange, formatTime } from "@/lib/dates";
 import { toneFor } from "@/lib/status";
-import type { AppointmentRow } from "@/components/appointments/AppointmentsView";
+import type { AppointmentRow } from "@/components/appointments/visit";
 
 export default function WeekBoard({ from, today, appointments }: { from: string; today: string; appointments: AppointmentRow[] }) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(from, i));
@@ -17,7 +17,7 @@ export default function WeekBoard({ from, today, appointments }: { from: string;
       </div>
       <div className="week">
         {days.map((day) => (
-          <div key={day} className={`day${day === today ? " now" : ""}`}>
+          <div key={day} className={`day${day === today ? " now" : ""}${appointments.some((a) => a.start.startsWith(day)) ? "" : " free"}`}>
             <Link className="day-head" href={`/appointments/new?date=${day}`} title="Book on this day">{formatDay(day)} <span aria-hidden="true">+</span></Link>
             {appointments.filter((a) => a.start.startsWith(day)).sort((a, b) => a.start.localeCompare(b.start)).map((a) => (
               <Link key={a.id} href={`/appointments/${a.id}/edit`} className={`slot pill-${toneFor(a.status)}`} title={a.status}>

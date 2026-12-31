@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Climate from "@/components/welcome/Climate";
 import SearchBox from "@/components/overview/SearchBox";
 
 export type Alert = { text: string; href: string };
@@ -7,9 +8,16 @@ export type Alert = { text: string; href: string };
  * Page heading with search and alerts. `eyebrow` sits above the big title (e.g. "OVERVIEW · SATURDAY, DECEMBER 27"),
  * `subtitle` under it; `highlights` are a few short facts shown as chips.
  */
-export default function TopBar({ title, eyebrow, subtitle, highlights = [], alerts = [], query }: { title: string; eyebrow?: string; subtitle?: string; highlights?: string[]; alerts?: Alert[]; query?: string }) {
+export default function TopBar({ title, eyebrow, subtitle, highlights = [], alerts = [], query, climate }: { climate?: "heating" | "cooling"; title: string; eyebrow?: string; subtitle?: string; highlights?: string[]; alerts?: Alert[]; query?: string }) {
   return (
-    <div className="topbar">
+    <div className={`topbar${climate ? ` hero ${climate}` : ""}`}>
+      {climate && (
+        <div className="hero-art" aria-hidden="true">
+          <Climate />
+          <svg className="hero-air" viewBox="0 0 400 120" preserveAspectRatio="none"><path d="M0 30c60-26 90 22 160-2s110 16 240-6M0 62c60-26 90 22 160-2s110 16 240-6M0 94c60-26 90 22 160-2s110 16 240-6" /></svg>
+          <svg className="hero-fan" viewBox="0 0 200 200"><circle cx="100" cy="100" r="74" /><g><path d="M100 100c-6-20-2-46 18-62 14 18 10 46-18 62Z" /><path d="M100 100c-6-20-2-46 18-62 14 18 10 46-18 62Z" transform="rotate(120 100 100)" /><path d="M100 100c-6-20-2-46 18-62 14 18 10 46-18 62Z" transform="rotate(240 100 100)" /></g></svg>
+        </div>
+      )}
       <div className="tb-head">
         {eyebrow && <span className="tb-eyebrow">{eyebrow}</span>}
         <h1 className="tb-title">{title}</h1>

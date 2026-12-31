@@ -23,8 +23,8 @@ const OVERRIDES = {
   "pt-d5dcd4": "#4a524b", "bg-d5dcd4": "#4a524b",
   "bg-163029": "#2f7553", // dark buttons turn green (the sidebar is set apart below)
 };
-// Rules left exactly as they are in both themes (the logo's colours, the theme switch).
-const KEEP = /\.logo-(mark|core|cool|flame)|\.tb-(track|knob|sun|moon)|\.theme-btn|\.fs-speck|backdrop|scrollbar/;
+// Rules left exactly as they are in both themes (the logo's colours, the theme switch, the always-dark welcome, login and overview heading, and coloured icons).
+const KEEP = /\.logo-(mark|core|cool|flame)|\.tb-(track|knob|sun|moon)|\.theme-btn|\.fs-speck|backdrop|scrollbar|\.wel|\.hero|\.login(?![-\w])|\.(ember|flake|tint|badge|tab-add|sb-find|ring-ico|ring-yes)\b|\.k\.t-/;
 // Text painted with a background gradient (background-clip:text): its background is text colour.
 const TEXT = /logo-name|tb-title/;
 

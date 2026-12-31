@@ -8,7 +8,7 @@ import { formatDate } from "@/lib/dates";
 import { lineTotals, round2 } from "@/lib/billing";
 import { money } from "@/lib/format";
 
-type Unit = { id: string; name: string; buyPrice: number | null; sellPrice: number | null };
+type Unit = { id: string; name: string; sellPrice: number | null };
 type Line = { equipmentId: string | null; description: string; quantity: string; unitPrice: string };
 type Props = {
   jobId: string;
@@ -35,7 +35,6 @@ export default function InvoiceForm({ jobId, units, initialLines, issueDate, due
 
   const numeric = lines.map((l) => ({ quantity: l.equipmentId !== null ? 1 : Number(l.quantity) || 0, unitPrice: Number(l.unitPrice) || 0 }));
   const totals = lineTotals(numeric, Number(tax) || 0);
-  const cost = lines.reduce((s, l) => s + (units.find((u) => u.id === l.equipmentId)?.buyPrice ?? 0), 0);
   const chosen = new Set(lines.map((l) => l.equipmentId).filter(Boolean));
 
   return (
@@ -63,7 +62,6 @@ export default function InvoiceForm({ jobId, units, initialLines, issueDate, due
             <SumRow label={`Tax (${Number(tax) || 0}%)`}>{money(totals.tax)}</SumRow>
             <SumRow label="Total" strong>{money(totals.total)}</SumRow>
           </div>
-          <SumRow label="Your profit (not on the invoice)">{money(round2(totals.subtotal - cost))}</SumRow>
         </>
       )}
     >
@@ -76,7 +74,6 @@ export default function InvoiceForm({ jobId, units, initialLines, issueDate, due
         <legend>Invoice lines</legend>
         <div className="line head"><span>Item</span><span>Qty</span><span>Unit price</span><span>Amount</span><span /></div>
         {lines.map((l, i) => {
-          const unit = units.find((u) => u.id === l.equipmentId);
           return (
             <div key={i} className="pop-in">
               <div className="line">
@@ -97,11 +94,6 @@ export default function InvoiceForm({ jobId, units, initialLines, issueDate, due
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
                 </button>
               </div>
-              {unit && (
-                <small className={unit.buyPrice !== null && numeric[i].unitPrice < unit.buyPrice ? "bad" : undefined}>
-                  {unit.buyPrice === null ? "No cost entered for this unit, so profit counts it as $0." : `Cost ${money(unit.buyPrice)} · ${money(round2(numeric[i].unitPrice - unit.buyPrice))} margin`}
-                </small>
-              )}
             </div>
           );
         })}

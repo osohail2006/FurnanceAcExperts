@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import FanScene from "@/components/ui/FanScene";
 import { SHOWN_EVENT, WATCH_EVENT } from "@/components/ui/Toaster";
 
@@ -46,6 +47,13 @@ export default function ConnectionStatus() {
       window.clearTimeout(backTimer.current);
     };
   }, []);
+
+  // A new page is an answer too.
+  const path = usePathname();
+  useEffect(() => {
+    window.clearTimeout(slowTimer.current);
+    setState((s) => (s === "slow" ? "ok" : s));
+  }, [path]);
 
   if (state === "ok") return null;
   return (

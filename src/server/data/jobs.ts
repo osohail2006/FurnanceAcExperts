@@ -3,6 +3,8 @@ import { formatTime } from "@/lib/dates";
 import { inStock, unitName } from "@/lib/equipment";
 import { findClash, holdsSlot } from "@/lib/schedule";
 import { jobHolding } from "@/server/data/equipment";
+import { landLead } from "@/server/data/leads";
+import { warrantiesOf } from "@/server/data/warranties";
 import { UserError } from "@/server/errors";
 import { nextId, read, transaction, type Db } from "@/server/store";
 import type { Appointment, Job, JobStatus } from "@/types";
@@ -12,7 +14,7 @@ export const getJob = async (id: string) => (await read()).jobs.find((j) => j.id
 
 export type JobInput = Omit<Job, "id">;
 
-/** Checks the job and returns it with the equipment list cleaned up (each unit once). */
+/** Checks the job and returns it with the equipment list cleaned up (each unit once), and only units this customer has under warranty as serviced. */
 function check(db: Db, input: JobInput, previous?: Job): JobInput {
   if (!db.customers.some((c) => c.id === input.customerId)) throw new UserError("Choose a customer.");
   const technician = db.technicians.find((t) => t.id === input.technicianId);
@@ -27,7 +29,10 @@ function check(db: Db, input: JobInput, previous?: Job): JobInput {
       if (holder) throw new UserError(`${unitName(unit)} is already noted on job ${holder.id}.`);
     }
   }
-  return { ...input, parts: ids.map((equipmentId) => ({ equipmentId })) };
+  const parts = ids.map((equipmentId) => ({ equipmentId, warrantyYears: input.parts.find((p) => p.equipmentId === equipmentId)!.warrantyYears }));
+  const covered = input.type === "Maintenance" && input.serviced.length ? warrantiesOf(db) : null;
+  const serviced = covered ? Array.from(new Set(input.serviced)).filter((id) => covered.get(id)?.customerId === input.customerId) : [];
+  return { ...input, parts, serviced };
 }
 const assertNotInvoiced = (db: Db, id: string) => {
   const invoice = db.invoices.find((i) => i.jobId === id && !i.cancelled);
@@ -54,7 +59,7 @@ function checkLinkedSlot(db: Db, input: JobInput, appointment: Appointment | und
   if (clash) throw new UserError(`The linked appointment ${appointment.id} would clash with ${clash.id} at ${formatTime(clash.start)}. Change the date or technician.`);
 }
 
-export const createJob = (input: JobInput, appointmentId: string | null) =>
+export const createJob = (input: JobInput, appointmentId: string | null, leadId: string | null = null) =>
   transaction((db) => {
     const appointment = appointmentId ? db.appointments.find((a) => a.id === appointmentId) : undefined;
     if (appointmentId && !appointment) throw new UserError("This appointment no longer exists.");
@@ -67,6 +72,8 @@ export const createJob = (input: JobInput, appointmentId: string | null) =>
     const job: Job = { id: nextId(db, "J"), ...checked };
     db.jobs.push(job);
     if (appointment) appointment.jobId = job.id;
+    const landed = leadId ?? appointment?.leadId;
+    if (landed && db.leads.some((l) => l.id === landed)) landLead(db, landed, job);
     syncAppointment(db, job);
     return job;
   });

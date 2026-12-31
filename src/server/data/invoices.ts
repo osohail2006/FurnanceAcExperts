@@ -4,6 +4,7 @@ import { today } from "@/lib/dates";
 import { inStock, unitName } from "@/lib/equipment";
 import { money } from "@/lib/format";
 import { jobHolding } from "@/server/data/equipment";
+import { queueForQuickBooks } from "@/server/data/quickbooks";
 import { toTrash } from "@/server/data/trash";
 import { UserError } from "@/server/errors";
 import { nextId, read, transaction, type Db } from "@/server/store";
@@ -46,10 +47,12 @@ export const createInvoice = (input: InvoiceInput) =>
       used.add(unit.id);
       unit.soldOnInvoice = id;
       unit.customerAddress = customer?.address ?? "";
-      return { ...line, quantity: 1, description: unitName(unit), unitCost: unit.buyPrice ?? 0 };
+      const years = job.parts.find((p) => p.equipmentId === unit.id)?.warrantyYears;
+      return { ...line, quantity: 1, description: unitName(unit) + (years ? ` · ${years}-year warranty` : ""), unitCost: unit.buyPrice ?? 0 };
     });
-    const invoice: Invoice = { ...input, id, customerId: job.customerId, lines, payments: [], cancelled: false };
+    const invoice: Invoice = { ...input, id, customerId: job.customerId, lines, payments: [], cancelled: false, quickbooks: null };
     db.invoices.push(invoice);
+    queueForQuickBooks(db, invoice, true);
     return invoice;
   });
 
@@ -64,6 +67,7 @@ export const addPayment = (id: string, payment: Omit<Payment, "id">) =>
     if (payment.amount > balance) throw new UserError(`Only ${money(balance)} is still owed on this invoice.`, `Enter ${money(balance)} or less.`);
     const paymentId = nextId(db, "P");
     invoice.payments.push({ ...payment, id: paymentId });
+    queueForQuickBooks(db, invoice);
     return { paymentId, balance: invoiceTotals(invoice).balance };
   });
 export const removePayment = (id: string, paymentId: string) =>
@@ -72,6 +76,7 @@ export const removePayment = (id: string, paymentId: string) =>
     const payment = invoice.payments.find((p) => p.id === paymentId);
     if (!payment) throw new UserError("This payment has already been removed.", "Refresh the page to see the current payments.");
     invoice.payments = invoice.payments.filter((p) => p.id !== paymentId);
+    queueForQuickBooks(db, invoice);
     return { payment, undo: toTrash(db, { kind: "payment", record: { invoiceId: id, payment } }) };
   });
 
@@ -85,6 +90,7 @@ export const cancelInvoice = (id: string) =>
     if (invoice.cancelled) throw new UserError("This invoice is already cancelled.", "Refresh the page to see its current state.");
     if (invoice.payments.length) throw new UserError("This invoice has payments recorded on it.", "Remove its payments first (under Payments on this page), then cancel it.");
     invoice.cancelled = true;
+    queueForQuickBooks(db, invoice);
     const units: { id: string; customerAddress: string }[] = [];
     for (const unit of db.equipment) {
       if (unit.soldOnInvoice !== invoice.id) continue;

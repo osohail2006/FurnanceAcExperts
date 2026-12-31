@@ -29,14 +29,14 @@ export default function JobsView({ jobs }: { jobs: JobRow[] }) {
       rowHref={(j) => `/jobs/${j.id}`}
       columns={[
         { header: "Job", cell: (j) => <Link className="link" href={`/jobs/${j.id}`}>{j.id}</Link>, sort: (j) => j.id },
-        { header: "Customer", cell: (j) => <b>{j.customer}</b>, sort: (j) => j.customer },
-        { header: "Service", cell: (j) => j.service, sort: (j) => j.service },
+        { header: "Customer", card: "title", cell: (j) => <b>{j.customer}</b>, sort: (j) => j.customer },
+        { header: "Service", card: "sub", cell: (j) => j.service, sort: (j) => j.service },
         { header: "Type", cell: (j) => j.type, sort: (j) => j.type },
-        { header: "Technician", cell: (j) => j.technician, sort: (j) => j.technician },
-        { header: "Date", cell: (j) => formatDate(j.date), sort: (j) => j.date },
-        { header: "Status", cell: (j) => <StatusPill status={j.status} />, sort: (j) => j.status },
+        { header: "Technician", card: "sub", cell: (j) => j.technician, sort: (j) => j.technician },
+        { header: "Date", card: "sub", cell: (j) => formatDate(j.date), sort: (j) => j.date },
+        { header: "Status", card: "side", cell: (j) => <StatusPill status={j.status} />, sort: (j) => j.status },
         { header: "Charge", cell: (j) => money(j.charge), sort: (j) => j.charge, num: true },
-        ...(finance ? [{ header: "Billing", cell: (j: JobRow) => <StatusPill status={j.billing ?? ""} />, sort: (j: JobRow) => j.billing ?? "" }] : []),
+        ...(finance ? [{ header: "Billing", card: "side2" as const, cell: (j: JobRow) => <StatusPill status={j.billing ?? ""} />, sort: (j: JobRow) => j.billing ?? "" }] : []),
       ]}
     />
   );

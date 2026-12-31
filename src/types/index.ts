@@ -21,6 +21,75 @@ export type Customer = {
 /** Suggestions only: any lead source can be typed. */
 export const LEAD_SOURCES = ["Referral", "Repeat customer", "Google", "Facebook", "Website", "Flyer", "Walk-in", "Other"] as const;
 
+/** A call or enquiry, whether or not it became a job. */
+export const LEAD_STATUSES = ["New", "Follow up", "Landed", "Not landed"] as const;
+export type LeadStatus = (typeof LEAD_STATUSES)[number];
+export const LOST_REASONS = ["Price too high", "Chose another company", "No answer", "Not ready yet", "Outside our area", "Service we don't offer", "Other"] as const;
+export type LostReason = (typeof LOST_REASONS)[number];
+export type LeadNote = { date: string; by: string; text: string };
+export type Lead = {
+  id: string;
+  /** Day the call came in. */
+  date: string;
+  name: string;
+  phone: string;
+  email: string;
+  address: string;
+  type: ServiceType;
+  need: string;
+  source: string;
+  status: LeadStatus;
+  /** Day to call back: open leads, or lost ones worth another try. */
+  followUpOn: string | null;
+  lostReason: LostReason | null;
+  /** Day it was landed or lost. */
+  closedOn: string | null;
+  notes: LeadNote[];
+  /** Set once the caller is a customer (they may have been one already). */
+  customerId: string | null;
+  /** The job that landed it. */
+  jobId: string | null;
+};
+
+/** One call from the phone system (RingCentral). Only the call log: never a recording. */
+export const CALL_RESULTS = ["Answered", "Missed", "Voicemail"] as const;
+export type CallResult = (typeof CALL_RESULTS)[number];
+/**
+ * review = waiting for someone to say what it was, lead = belongs to a call in Calls & leads,
+ * dismissed = not a lead, ignored = from a number on the ignore list.
+ */
+export type PhoneCallState = "review" | "lead" | "dismissed" | "ignored";
+export type PhoneCall = {
+  id: string;
+  /** RingCentral's id of the call, so the same call is never added twice. */
+  sessionId: string;
+  /** Business-local "YYYY-MM-DDTHH:mm". */
+  at: string;
+  /** Blank when the caller hides it. */
+  number: string;
+  /** Caller ID as the phone company sends it; often a city or in capitals. */
+  callerId: string;
+  result: CallResult;
+  seconds: number;
+  answeredBy: string;
+  state: PhoneCallState;
+  leadId: string | null;
+};
+/** A call going on right now, from RingCentral's live events. Kept for a short time only. */
+export type LiveCall = { sessionId: string; number: string; callerId: string; since: string; status: "ringing" | "answered"; parties: Record<string, string> };
+export type IgnoredNumber = { number: string; name: string; by: string; date: string };
+/** Everything about the phone connection that is kept with the data. The keys themselves live in environment variables. */
+export type PhoneData = {
+  /** Newest first. */
+  calls: PhoneCall[];
+  live: LiveCall[];
+  ignored: IgnoredNumber[];
+  lastSyncAt: string | null;
+  lastError: string | null;
+  /** The live-events subscription at RingCentral. */
+  webhook: { id: string; address: string; expiresAt: string } | null;
+};
+
 export const SERVICE_TYPES = ["Repair", "Installation", "Maintenance", "Other"] as const;
 export type ServiceType = (typeof SERVICE_TYPES)[number];
 
@@ -51,14 +120,18 @@ export type Equipment = {
   sellPrice: number | null;
   /** Set while one of this app's invoices has sold the unit. */
   soldOnInvoice: string | null;
+  /** Warranty entered by hand, for units sold before this app. Units sold on a job take theirs from the job. */
+  warranty: { customerId: string; start: string; years: number } | null;
 };
+/** A yearly service recorded by hand. Services done as a job come from the job's `serviced` units. */
+export type ServiceVisit = { id: string; equipmentId: string; date: string; notes: string };
 export const UNIT_STATUSES = ["In stock", "Sold", "Installed"] as const;
 export type UnitStatus = (typeof UNIT_STATUSES)[number];
 
 export const JOB_STATUSES = ["Scheduled", "In progress", "Completed", "Cancelled"] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
-/** A unit from stock noted on the job. It leaves stock when the invoice is generated. */
-export type JobPart = { equipmentId: string };
+/** A unit from stock noted on the job, with the warranty given on it (0 = none). It leaves stock when the invoice is generated. */
+export type JobPart = { equipmentId: string; warrantyYears: number };
 /** A service record: what was done, for whom, when and by whom. */
 export type Job = {
   id: string;
@@ -71,6 +144,8 @@ export type Job = {
   /** Labour / service charge, before equipment. */
   charge: number;
   parts: JobPart[];
+  /** Units under warranty that got their yearly service on this job (Maintenance jobs only). */
+  serviced: string[];
   notes: string;
 };
 
@@ -89,7 +164,49 @@ export type Invoice = {
   taxRate: number;
   payments: Payment[];
   cancelled: boolean;
+  /** Null = never queued for QuickBooks. */
+  quickbooks: InvoiceQuickBooks | null;
 };
+/**
+ * What QuickBooks knows about an invoice. waiting = to be sent, sending = on its way, sent = up to date there,
+ * failed = needs a look, voided = cancelled there too.
+ */
+export type QuickBooksState = "waiting" | "sending" | "sent" | "failed" | "voided";
+export type InvoiceQuickBooks = {
+  state: QuickBooksState;
+  /** The invoice's id in QuickBooks once it is there. */
+  id: string | null;
+  /** Goes up each time the invoice is created there again (after a cancel was undone). */
+  round: number;
+  /** Our payment id -> the payment's id in QuickBooks. */
+  payments: Record<string, string>;
+  at: string;
+  error: string | null;
+  /** Worth knowing but not an error, e.g. a different total because of the tax code. */
+  note: string | null;
+};
+/** The connection to the company's QuickBooks Online. */
+export type QuickBooksConnection = {
+  demo: boolean;
+  realmId: string;
+  company: string;
+  country: string;
+  /** Encrypted tokens; never leave the server. */
+  secret: string;
+  expiresAt: number;
+  connectedBy: string;
+  connectedAt: string;
+  /** Send new invoices, payments and cancellations by themselves. */
+  autoSend: boolean;
+  item: { id: string; name: string } | null;
+  taxCode: { id: string; name: string } | null;
+  zeroTaxCode: { id: string; name: string } | null;
+  /** Our customer id -> the customer's id in QuickBooks. */
+  customers: Record<string, string>;
+  /** Set when QuickBooks refuses the saved connection: someone has to connect again. */
+  broken: string | null;
+};
+
 export type InvoiceStatus = "Paid" | "Partly paid" | "Unpaid" | "Overdue" | "Cancelled";
 
 export const APPOINTMENT_STATUSES = ["Pending", "Confirmed", "In progress", "Completed", "Cancelled"] as const;
@@ -105,8 +222,11 @@ export type Appointment = {
   status: AppointmentStatus;
   notes: string;
   jobId: string | null;
+  /** The call this visit came from. Its job lands the lead. */
+  leadId: string | null;
 };
 
+/** Not shown in the app for now (the client wants revenue only); kept so recorded data isn't lost. */
 export const EXPENSE_CATEGORIES = ["Wages", "Rent & utilities", "Vehicle & fuel", "Tools & supplies", "Marketing", "Other"] as const;
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 export type Expense = { id: string; date: string; category: ExpenseCategory; description: string; amount: number };
@@ -127,9 +247,11 @@ export type Settings = { monthlyGoal: number };
 
 /** A deleted or changed record kept for a few minutes so the toast's Undo can put it back. */
 export type TrashItem = { token: string; expires: number } & (
+  | { kind: "calls"; record: { id: string; state: PhoneCallState; leadId: string | null }[]; unignore?: string }
   | { kind: "customer"; record: Customer }
   | { kind: "unit"; record: Equipment }
-  | { kind: "expense"; record: Expense }
+  | { kind: "lead"; record: Lead }
+  | { kind: "service"; record: ServiceVisit }
   | { kind: "payment"; record: { invoiceId: string; payment: Payment } }
   | { kind: "invoice"; record: { invoiceId: string; units: { id: string; customerAddress: string }[] } }
 );

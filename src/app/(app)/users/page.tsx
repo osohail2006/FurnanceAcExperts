@@ -26,7 +26,7 @@ export default async function UsersPage() {
               { header: "Access", cell: (u) => <StatusPill status={roleLabel[u.role]} /> },
               {
                 header: "Change access",
-                cell: (u) => u.id === me.id ? "—" : (
+                cell: (u) => u.id === me.id ? <span className="none">—</span> : (
                   <ActionForm key={`${u.id}-${u.role}`} action={changeRole} submit="Set" className="inline-form" buttonClass="link-btn" hidden={{ id: u.id }}>
                     <select name="role" aria-label={`Access for ${u.name}`} defaultValue={u.role}><RoleOptions /></select>
                   </ActionForm>
@@ -34,7 +34,7 @@ export default async function UsersPage() {
               },
               {
                 header: "Remove",
-                cell: (u) => u.id === me.id ? "—" : (
+                cell: (u) => u.id === me.id ? <span className="none">—</span> : (
                   <ActionForm action={deleteUser} submit="Remove" className="inline" buttonClass="link-btn danger-link" hidden={{ id: u.id }} confirm={`Remove ${u.name}? They will be signed out and can't sign in again.`} />
                 ),
               },

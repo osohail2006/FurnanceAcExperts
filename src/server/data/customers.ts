@@ -25,8 +25,8 @@ export const updateCustomer = (id: string, input: CustomerInput) =>
 /** Only a customer with no jobs, appointments or invoices can be deleted (for example after a wrong import). */
 export const deleteCustomer = (id: string) =>
   transaction((db) => {
-    const used = db.jobs.some((j) => j.customerId === id) || db.appointments.some((a) => a.customerId === id) || db.invoices.some((i) => i.customerId === id);
-    if (used) throw new UserError("This customer has jobs, appointments or invoices, so they can't be deleted.", "Leave the customer on file. Only customers with no history can be deleted.");
+    const used = db.jobs.some((j) => j.customerId === id) || db.appointments.some((a) => a.customerId === id) || db.invoices.some((i) => i.customerId === id) || db.equipment.some((e) => e.warranty?.customerId === id);
+    if (used) throw new UserError("This customer has jobs, appointments, invoices or a warranty, so they can't be deleted.", "Leave the customer on file. Only customers with no history can be deleted.");
     const customer = db.customers.find((c) => c.id === id);
     if (!customer) throw new UserError("This customer has already been deleted.", "Refresh the page to see the current list.");
     db.customers = db.customers.filter((c) => c.id !== id);

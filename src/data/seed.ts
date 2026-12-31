@@ -5,9 +5,9 @@ import { hashPassword } from "@/server/password";
 import type { Db } from "@/server/store";
 import { round2, sum } from "@/lib/billing";
 import { addDays, addMonths, daysBetween, monthEnd, monthStart, today as getToday } from "@/lib/dates";
-import type { Activity, Appointment, Customer, Equipment, Expense, ExpenseCategory, Invoice, Job, ServiceType, Technician } from "@/types";
+import type { Activity, Appointment, Customer, Equipment, Invoice, Job, Lead, LostReason, PhoneCall, ServiceType, ServiceVisit, Technician } from "@/types";
 
-const VERSION = 3; // keep equal to DB_VERSION in server/store.ts
+const VERSION = 5; // keep equal to DB_VERSION in server/store.ts
 
 /** Shown on the login page while demo data is in use. */
 export const demoLogins = [
@@ -16,8 +16,9 @@ export const demoLogins = [
 ];
 
 const empty = (): Omit<Db, "users"> => ({
-  version: VERSION, customers: [], technicians: [], equipment: [], jobs: [], invoices: [], appointments: [], expenses: [],
+  version: VERSION, leads: [], services: [], customers: [], technicians: [], equipment: [], jobs: [], invoices: [], appointments: [], expenses: [],
   loginAttempts: {}, counters: {}, trash: [], activity: [], settings: { monthlyGoal: 30000 },
+  phone: { calls: [], live: [], ignored: [], lastSyncAt: null, lastError: null, webhook: null }, quickbooks: null,
 });
 
 /** A new database: no records, one administrator from ADMIN_USERNAME / ADMIN_PASSWORD (and optional ADMIN_NAME). */
@@ -52,9 +53,9 @@ export function demoData(): Db {
   });
 
   const technicians: Technician[] = [
-    { id: "T-1", name: "Omar Khan", phone: "555-0201", services: ["Repair", "Maintenance"], active: true },
-    { id: "T-2", name: "Sara Ali", phone: "555-0202", services: ["Installation", "Repair", "Other"], active: true },
-    { id: "T-3", name: "Bilal Ahmed", phone: "555-0203", services: ["Maintenance", "Installation"], active: true },
+    { id: "T-1", name: "Omar Khan", phone: "416-555-0121", services: ["Repair", "Maintenance"], active: true },
+    { id: "T-2", name: "Sara Ali", phone: "416-555-0122", services: ["Installation", "Repair", "Other"], active: true },
+    { id: "T-3", name: "Bilal Ahmed", phone: "416-555-0123", services: ["Maintenance", "Installation"], active: true },
   ];
 
   // Model #, serial prefix, units bought, buy price, sell price
@@ -73,18 +74,35 @@ export function demoData(): Db {
       equipment.push({
         id: `E-${String(equipment.length + 1).padStart(3, "0")}`, date, invoiceNo: `SUP-${4100 + m * 10 + Math.floor(i / 3)}`, po: `PO-${880 + m * 10 + Math.floor(i / 3)}`,
         model, serial: `${prefix}-${String(10418 + i * 37 + m * 501)}`, customerAddress: "", date2: null, installationDate: null, notes: "",
-        tradeInAllowance: null, coolCash: null, warrantyRegistration: "", buyPrice, sellPrice, soldOnInvoice: null,
+        tradeInAllowance: null, coolCash: null, warrantyRegistration: "", buyPrice, sellPrice, soldOnInvoice: null, warranty: null,
       });
     }
   });
-  // Two units sold before this app, as they would come from the client's old sheet.
+  // Units sold before this app, as they would come from the client's old sheet.
   const old = (model: string, serial: string, customer: Customer, tradeIn: number | null, coolCash: number | null, warranty: string): Equipment => ({
     id: `E-${String(equipment.length + 1).padStart(3, "0")}`, date: addMonths(today, -16), invoiceNo: "SUP-3870", po: "PO-702", model, serial,
     customerAddress: customer.address, date2: customer.saleDate, installationDate: customer.installationDate, notes: "From the old sheet",
-    tradeInAllowance: tradeIn, coolCash, warrantyRegistration: warranty, buyPrice: null, sellPrice: null, soldOnInvoice: null,
+    tradeInAllowance: tradeIn, coolCash, warrantyRegistration: warranty, buyPrice: null, sellPrice: null, soldOnInvoice: null, warranty: null,
   });
   equipment.push(old("HP-24K-WM", "WH31-99120", customers[0], 300, 150, "Registered"));
   equipment.push(old("FUR-80K-96", "FN80-55301", customers[2], 450, null, ""));
+  // Older units with a warranty at every stage. [customer, model, serial, months ago, warranty years, months after the start each service was done]
+  const services: ServiceVisit[] = [];
+  const covered: [number, string, string, number, number, number[]][] = [
+    [0, "GEN-14KW", "GN14-20871", 14, 10, [10]],
+    [1, "RTU-5T", "RT05-33120", 23, 10, [11]],
+    [2, "FUR-80K-96", "FN80-41177", 47, 10, [9]],
+    [3, "MS-12K-2Z", "CT87-10932", 40, 5, []],
+    [4, "MS-12K-2Z", "CT86-77015", 30, 10, [11, 22, 27]],
+    [5, "HP-24K-WM", "WH30-61204", 29, 2, [8, 20]],
+    [6, "FUR-60K-92", "FN60-90418", 34, 10, [10, 21]],
+  ];
+  for (const [c, model, serial, back, years, done] of covered) {
+    const start = addMonths(today, -back);
+    const unit = { ...old(model, serial, customers[c], null, null, "Registered"), date: addDays(start, -20), date2: start, installationDate: start, warranty: { customerId: customers[c].id, start, years } };
+    equipment.push(unit);
+    for (const m of done) services.push({ id: `S-${services.length + 1}`, equipmentId: unit.id, date: addMonths(start, m), notes: "Yearly maintenance" });
+  }
 
   // [service, type, labour charge, model used, technician]
   const catalogue: [string, ServiceType, number, string | null, string][] = [
@@ -106,7 +124,6 @@ export function demoData(): Db {
 
   const jobs: Job[] = [];
   const invoices: Invoice[] = [];
-  const expenses: Expense[] = [];
   let n = 0;
   for (let back = 5; back >= 0; back--) {
     const start = monthStart(addMonths(today, -back));
@@ -121,8 +138,8 @@ export function demoData(): Db {
       const unit = freeUnit(model);
       if (unit) reserved.add(unit.id);
       const job: Job = {
-        id: `J-${2000 + n}`, customerId: customer.id, technicianId, service, type, date, charge, status: "Completed", notes: "",
-        parts: unit ? [{ equipmentId: unit.id }] : [],
+        id: `J-${2000 + n}`, customerId: customer.id, technicianId, service, type, date, charge, status: "Completed", notes: "", serviced: [],
+        parts: unit ? [{ equipmentId: unit.id, warrantyYears: type === "Installation" ? 10 : 1 }] : [],
       };
       jobs.push(job);
 
@@ -141,19 +158,9 @@ export function demoData(): Db {
       const total = sum(lines, (l) => l.quantity * l.unitPrice);
       const share = age > 40 ? 1 : n % 4 === 0 ? 0 : n % 4 === 1 ? 0.5 : 1;
       invoices.push({
-        id, jobId: job.id, customerId: customer.id, issueDate: date, dueDate: addDays(date, 14), lines, taxRate: 0, cancelled: false,
+        id, jobId: job.id, customerId: customer.id, issueDate: date, dueDate: addDays(date, 14), lines, taxRate: 0, cancelled: false, quickbooks: null,
         payments: share ? [{ id: `P-${invoices.length + 1}`, date: addDays(date, Math.min(age, 5)), amount: round2(total * share), method: n % 2 ? "Card" : "Bank transfer" }] : [],
       });
-    }
-    const costs: [number, ExpenseCategory, string, number][] = [
-      [0, "Rent & utilities", "Workshop rent", 700],
-      [4, "Vehicle & fuel", "Van fuel", 310 + back * 12],
-      [9, "Tools & supplies", "Consumables and refrigerant", 240 + ((back * 37) % 90)],
-      [14, "Wages", "Technician wages", 1500],
-    ];
-    for (const [day, category, description, amount] of costs) {
-      const date = addDays(start, day);
-      if (date <= today) expenses.push({ id: `X-${expenses.length + 1}`, date, category, description, amount });
     }
   }
 
@@ -170,8 +177,69 @@ export function demoData(): Db {
     [5, "10:30", 60, 5, "T-3", "Unit heater maintenance", "Maintenance", "Pending"],
   ];
   const appointments: Appointment[] = bookings.map(([day, time, minutes, c, technicianId, service, type, status], i) => ({
-    id: `A-${301 + i}`, customerId: customers[c].id, technicianId, service, type, start: `${addDays(today, day)}T${time}`, minutes, status, notes: "", jobId: null,
+    id: `A-${301 + i}`, customerId: customers[c].id, technicianId, service, type, start: `${addDays(today, day)}T${time}`, minutes, status, notes: "", jobId: null, leadId: null,
   }));
+
+  // Calls: some became the jobs above, some didn't, a few are still open.
+  const leads: Lead[] = [];
+  const call = (l: Partial<Lead> & Pick<Lead, "date" | "name" | "phone" | "type" | "need" | "source">): void => {
+    leads.push({ id: `L-${leads.length + 1}`, email: "", address: "", status: "New", followUpOn: null, lostReason: null, closedOn: null, notes: [], customerId: null, jobId: null, ...l });
+  };
+  jobs.forEach((j, i) => {
+    if (i % 3) return;
+    const c = customers.find((x) => x.id === j.customerId)!;
+    call({ date: addDays(j.date, -(i % 4)), name: c.name, phone: c.phone, email: c.email, address: c.address, type: j.type, need: j.service, source: c.leadSource, status: "Landed", closedOn: j.date, customerId: c.id, jobId: j.id });
+  });
+  const missed: [number, string, string, ServiceType, string, string, LostReason][] = [
+    [158, "Tom Alvarez", "555-0110", "Installation", "New furnace quote", "Google", "Price too high"],
+    [141, "Priya Nair", "555-0111", "Repair", "AC not cooling", "Facebook", "Chose another company"],
+    [120, "Corner Bakery", "555-0112", "Maintenance", "Rooftop unit contract", "Website", "Price too high"],
+    [97, "Joel Stein", "555-0113", "Installation", "Heat pump quote", "Referral", "Not ready yet"],
+    [83, "Maria Lopez", "555-0114", "Repair", "Furnace short cycling", "Google", "No answer"],
+    [66, "Ken Osei", "555-0115", "Other", "Generator for a cottage", "Flyer", "Outside our area"],
+    [44, "Ruth Adler", "555-0116", "Installation", "Mini-split for a garage", "Google", "Price too high"],
+    [31, "Sunrise Daycare", "555-0117", "Maintenance", "Two furnaces, yearly service", "Website", "Chose another company"],
+    [19, "Ivan Petrov", "555-0118", "Repair", "Thermostat keeps resetting", "Google", "No answer"],
+    [8, "Grace Kim", "555-0120", "Installation", "AC and furnace together", "Facebook", "Not ready yet"],
+  ];
+  for (const [back, name, phone, type, need, source, lostReason] of missed) {
+    const date = addDays(today, -back), closedOn = addDays(date, Math.min(back, 4));
+    call({ date, name, phone, type, need, source, status: "Not landed", lostReason, closedOn, followUpOn: lostReason === "Not ready yet" ? addDays(today, 20) : null, notes: [{ date: closedOn, by: demoLogins[1].name, text: `Called back. ${lostReason}.` }] });
+  }
+  call({ date: addDays(today, -5), name: "Nadia Haddad", phone: "555-0125", type: "Installation", need: "Quote for a 3-ton heat pump", source: "Referral", address: "14 Willow Dr", status: "Follow up", followUpOn: addDays(today, 3), notes: [{ date: addDays(today, -4), by: demoLogins[1].name, text: "Sent the quote, deciding this week." }] });
+  call({ date: addDays(today, -3), name: "Peter Lang", phone: "555-0126", type: "Repair", need: "Furnace makes a loud bang", source: "Google", status: "Follow up", followUpOn: today });
+  call({ date: addDays(today, -1), name: customers[4].name, phone: customers[4].phone, type: "Repair", need: "One room not cooling", source: "Repeat customer", customerId: customers[4].id });
+  call({ date: today, name: "", phone: "555-0127", type: "Other", need: "Missed call, no voicemail", source: "Google" });
+
+  // The phone log as RingCentral would deliver it: a few calls to review, some already sorted.
+  const calls: PhoneCall[] = [];
+  const minutesAgo = (m: number) => {
+    const t = new Date(Date.now() - m * 60000);
+    const [d, h] = new Intl.DateTimeFormat("sv-SE", { timeZone: process.env.BUSINESS_TIME_ZONE || undefined, dateStyle: "short", timeStyle: "short" }).format(t).split(" ");
+    return `${d}T${h}`;
+  };
+  const ring = (at: string, number: string, callerId: string, result: PhoneCall["result"], seconds: number, answeredBy: string, state: PhoneCall["state"], leadId: string | null = null) =>
+    calls.push({ id: `PC-${calls.length + 1}`, sessionId: `demo-${calls.length + 1}`, at, number, callerId, result, seconds, answeredBy, state, leadId });
+  for (const l of leads.filter((x) => x.phone && x.date >= addDays(today, -30)).sort((a, b) => a.date.localeCompare(b.date)))
+    if (l.date < today) ring(`${l.date}T${String(9 + (calls.length * 3) % 8).padStart(2, "0")}:${String((calls.length * 17) % 60).padStart(2, "0")}`, `416-${l.phone}`, l.name.toUpperCase(), "Answered", 95 + calls.length * 23, demoLogins[1].name, "lead", l.id);
+  ring(`${addDays(today, -2)}T11:12`, "800-555-0199", "DUCT CLEANING CO", "Answered", 21, demoLogins[1].name, "ignored");
+  ring(minutesAgo(340), "647-555-0188", "WEBER JONAS", "Answered", 214, demoLogins[1].name, "review");
+  ring(minutesAgo(205), "905-555-0174", "TORONTO ON", "Voicemail", 38, "", "review");
+  ring(minutesAgo(96), "905-555-0174", "TORONTO ON", "Missed", 0, "", "review");
+  ring(minutesAgo(41), `416-${customers[1].phone}`, "GREENVIEW CAFE", "Answered", 132, demoLogins[0].name, "review");
+  ring(minutesAgo(12), "289-555-0136", "OKAFOR CHIDI", "Missed", 0, "", "review");
+  calls.sort((a, b) => b.at.localeCompare(a.at));
+
+  // The last month of invoices as if they had been sent to QuickBooks: one waiting, one that failed.
+  const recent = invoices.filter((i) => i.issueDate >= addDays(today, -31));
+  recent.forEach((i, x) => {
+    const left = recent.length - x;
+    i.quickbooks = {
+      state: left === 2 ? "failed" : left === 1 ? "waiting" : "sent", id: left <= 2 ? null : String(1200 + x), round: 1, at: new Date().toISOString(), note: null,
+      payments: left <= 2 ? {} : Object.fromEntries(i.payments.map((p) => [p.id, `D${p.id}`])),
+      error: left === 2 ? "QuickBooks didn't answer in time." : null,
+    };
+  });
 
   // A believable recent history for the overview's activity feed, newest first.
   const ago = (minutes: number) => new Date(Date.now() - minutes * 60000).toISOString();
@@ -186,6 +254,7 @@ export function demoData(): Db {
     { at: ago(95), by: entry, kind: "appointment", text: `booked a thermostat install for ${customers[3].name}`, href: "/appointments" },
     { at: ago(160), by: entry, kind: "customer", text: `added customer ${customers[6].name}`, href: `/customers?id=${customers[6].id}` },
     ...(lastInvoice ? [{ at: ago(250), by: admin, kind: "money" as const, text: `created invoice ${lastInvoice.id}`, href: `/invoices/${lastInvoice.id}` }] : []),
+    { at: ago(300), by: entry, kind: "customer", text: `marked ${missed[9][1]} as not landed (${missed[9][6]})`, href: "/not-landed" },
     { at: ago(60 * 20), by: admin, kind: "unit", text: "added 3 units of MS-12K-2Z to the inventory", href: "/inventory" },
     ...(sold ? [{ at: ago(60 * 23), by: entry, kind: "unit" as const, text: `registered the warranty for ${sold.model} · S/N ${sold.serial}`, href: "/inventory" }] : []),
     { at: ago(60 * 26), by: entry, kind: "customer", text: "imported 7 customers from the old sheet", href: "/customers" },
@@ -196,10 +265,15 @@ export function demoData(): Db {
   return {
     ...empty(),
     users: demoLogins.map(({ password, ...u }, i) => ({ id: `U-${i + 1}`, ...u, passwordHash: hashPassword(password), sessionVersion: 0 })),
-    customers, technicians, equipment, jobs, invoices, appointments, expenses, activity,
+    customers, technicians, equipment, jobs, invoices, appointments, activity, leads, services,
+    phone: { calls, live: [], ignored: [{ number: "800-555-0199", name: "Duct Cleaning Co", by: demoLogins[1].name, date: addDays(today, -2) }], lastSyncAt: new Date().toISOString(), lastError: null, webhook: null },
+    quickbooks: {
+      demo: true, realmId: "demo", company: "Furnace & AC Experts (demo)", country: "CA", secret: "", expiresAt: 0, connectedBy: demoLogins[0].name, connectedAt: today, autoSend: true,
+      item: { id: "1", name: "Services" }, taxCode: { id: "5", name: "HST ON" }, zeroTaxCode: { id: "2", name: "Exempt" }, customers: {}, broken: null,
+    },
     counters: {
       U: demoLogins.length, C: customers.length, T: technicians.length, E: equipment.length, J: 2000 + n, INV: 1000 + invoices.length,
-      P: invoices.length, A: 300 + appointments.length, X: expenses.length, ACT: activity.length,
+      P: invoices.length, A: 300 + appointments.length, L: leads.length, S: services.length, ACT: activity.length, PC: calls.length,
     },
   };
 }

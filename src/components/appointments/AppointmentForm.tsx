@@ -36,7 +36,7 @@ export default function AppointmentForm({ today, customers, technicians, booked,
     <ActionForm
       action={saveAppointment}
       submit={values.id ? "Save changes" : "Book appointment"}
-      hidden={{ id: values.id ?? "" }}
+      hidden={{ id: values.id ?? "", leadId: values.leadId ?? "" }}
       summary={(v) => {
         const customer = customers.find((c) => c.id === v.get("customerId"));
         const tech = technicians.find((t) => t.id === technicianId);

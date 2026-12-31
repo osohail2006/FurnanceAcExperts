@@ -3,10 +3,13 @@ import Link from "next/link";
 import { Fragment, useEffect, useState } from "react";
 import { formatDay, formatTime } from "@/lib/dates";
 import { toneFor } from "@/lib/status";
+import { visitOf } from "@/components/appointments/visit";
+import { visitMessage, whatsappUrl } from "@/lib/whatsapp";
+import { WhatsAppIcon } from "@/components/ui/SendWhatsApp";
 
 export type Visit = {
   id: string; start: string; minutes: number; status: string; service: string; jobId: string | null;
-  customer: string; phone: string; address: string; technician: string;
+  customer: string; phone: string; address: string; technician: string; techPhone: string; notes: string;
 };
 
 /** This device's clock as "YYYY-MM-DDTHH:mm", the same form appointments use. */
@@ -42,6 +45,7 @@ function Row({ v, state, note, delay }: { v: Visit; state?: "past" | "live" | "n
         {v.jobId ? <Link href={`/jobs/${v.jobId}`} title="Open the job">Job</Link> : <Link href={`/jobs/new?appointment=${v.id}`} title="Create a job from this visit">+ Job</Link>}
         {v.phone && <a href={`tel:${v.phone}`} title={`Call ${v.phone}`} aria-label={`Call ${v.customer}`}><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /></svg></a>}
         {v.address && <a href={maps(v.address)} target="_blank" rel="noreferrer" title={`Open ${v.address} in Maps`} aria-label="Open in Maps"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Zm0-8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" /></svg></a>}
+        <a href={whatsappUrl(v.techPhone, visitMessage(v.technician, visitOf(v)))} target="_blank" rel="noreferrer" title={`Send to ${v.technician} on WhatsApp`} aria-label={`Send to ${v.technician} on WhatsApp`}><WhatsAppIcon /></a>
       </div>
     </li>
   );

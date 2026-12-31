@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { addDays, formatDay } from "@/lib/dates";
 import { money } from "@/lib/format";
+import { initials } from "@/lib/names";
 import { toneFor } from "@/lib/status";
 
 // Building blocks for the entry pages (new job, customer, unit, invoice, expense, appointment).
@@ -19,7 +20,6 @@ function useNotify(value: string) {
   return ref;
 }
 
-export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
 
 /** A numbered part of an entry form. Its number turns to the accent colour while you work in it. */
 export function Section({ n, title, hint, children }: { n: number; title: string; hint?: string; children: ReactNode }) {

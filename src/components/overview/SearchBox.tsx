@@ -8,8 +8,9 @@ const ICONS: Record<Recent["kind"], string> = {
   job: "M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4 2.6-2.6Z",
   invoice: "M6 3h12v18l-3-2-3 2-3-2-3 2V3ZM9 8h6M9 12h6",
   unit: "M12 3 4 7.5v9L12 21l8-4.5v-9L12 3ZM4 7.5 12 12l8-4.5M12 12v9",
+  lead: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2",
 };
-const KIND_LABEL: Record<Recent["kind"], string> = { customer: "Customer", job: "Job", invoice: "Invoice", unit: "Unit" };
+const KIND_LABEL: Record<Recent["kind"], string> = { customer: "Customer", job: "Job", invoice: "Invoice", unit: "Unit", lead: "Call" };
 
 /** Search box in the top bar. Ctrl+K focuses it; while empty it offers the records viewed most recently. */
 export default function SearchBox({ defaultValue }: { defaultValue?: string }) {
@@ -20,6 +21,8 @@ export default function SearchBox({ defaultValue }: { defaultValue?: string }) {
   const [active, setActive] = useState(-1);
   const [value, setValue] = useState(defaultValue ?? "");
 
+  const [keys, setKeys] = useState(false);
+  useEffect(() => setKeys(window.matchMedia("(hover: hover) and (min-width: 901px)").matches), []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -45,7 +48,7 @@ export default function SearchBox({ defaultValue }: { defaultValue?: string }) {
         type="search"
         name="q"
         aria-label="Search everything"
-        placeholder="Search anything…  Ctrl K"
+        placeholder={keys ? "Search anything…  Ctrl K" : "Search anything…"}
         autoComplete="off"
         value={value}
         aria-expanded={showRecent}

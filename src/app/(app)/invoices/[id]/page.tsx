@@ -6,7 +6,9 @@ import ActionForm from "@/components/forms/ActionForm";
 import Field, { Options } from "@/components/forms/Field";
 import PageHeader from "@/components/layout/PageHeader";
 import DataTable from "@/components/ui/DataTable";
+import QuickBooksCard from "@/components/invoices/QuickBooksCard";
 import PaidStamp from "@/components/invoices/PaidStamp";
+import { WhatsAppIcon } from "@/components/ui/SendWhatsApp";
 import PrintButton from "@/components/ui/PrintButton";
 import StatusPill from "@/components/ui/StatusPill";
 import TrackRecent from "@/components/ui/TrackRecent";
@@ -17,6 +19,9 @@ import { money } from "@/lib/format";
 import { requirePage } from "@/server/auth";
 import { getCustomer } from "@/server/data/customers";
 import { getInvoice } from "@/server/data/invoices";
+import { getQuickBooks } from "@/server/data/quickbooks";
+import { quickBooksSandbox } from "@/server/quickbooks";
+import { invoiceMessage, whatsappUrl } from "@/lib/whatsapp";
 import { getJob } from "@/server/data/jobs";
 import { PAYMENT_METHODS } from "@/types";
 
@@ -24,7 +29,7 @@ export default async function InvoicePage({ params }: { params: { id: string } }
   await requirePage("finance");
   const invoice = await getInvoice(params.id);
   if (!invoice) notFound();
-  const [customer, job] = await Promise.all([getCustomer(invoice.customerId), getJob(invoice.jobId)]);
+  const [customer, job, quickbooks] = await Promise.all([getCustomer(invoice.customerId), getJob(invoice.jobId), getQuickBooks()]);
   const today = getToday();
   const status = invoiceStatus(invoice, today);
   const t = invoiceTotals(invoice);
@@ -55,10 +60,10 @@ export default async function InvoicePage({ params }: { params: { id: string } }
             <div><span>Issued</span><b>{formatDate(invoice.issueDate)}</b><span>Due</span><b>{formatDate(invoice.dueDate)}</b></div>
           </section>
           <DataTable rows={invoice.lines} columns={[
-            { header: "Description", cell: (l) => l.description },
-            { header: "Qty", cell: (l) => l.quantity, num: true },
-            { header: "Unit price", cell: (l) => money(l.unitPrice), num: true },
-            { header: "Amount", cell: (l) => money(round2(l.quantity * l.unitPrice)), num: true },
+            { header: "Description", card: "title", cell: (l) => l.description },
+            { header: "Qty", card: "sub", cell: (l) => <><span className="card-only">Qty </span>{l.quantity}<span className="card-only"> × {money(l.unitPrice)}</span></>, num: true },
+            { header: "Unit price", className: "table-only", cell: (l) => money(l.unitPrice), num: true },
+            { header: "Amount", card: "side", cell: (l) => money(round2(l.quantity * l.unitPrice)), num: true },
           ]} />
           <div className="totals">
             <div className="d-row"><span>Subtotal</span><b>{money(t.subtotal)}</b></div>
@@ -71,6 +76,7 @@ export default async function InvoicePage({ params }: { params: { id: string } }
         </article>
 
         <div className="stack no-print">
+          <QuickBooksCard invoice={invoice} connection={quickbooks} sandbox={quickBooksSandbox} />
           {t.balance > 0 && (
             <div className="cd">
               <h3>Record payment</h3>
@@ -84,6 +90,11 @@ export default async function InvoicePage({ params }: { params: { id: string } }
                 <Field label="Paid by" wide><select name="method"><Options values={PAYMENT_METHODS} /></select></Field>
               </ActionForm>
             </div>
+          )}
+          {!invoice.cancelled && (
+            <a id="remind" className="wa-opt" href={whatsappUrl(customer?.phone ?? "", invoiceMessage(customer?.name ?? "", { id: invoice.id, service: job?.service ?? "", total: money(t.total), balance: money(t.balance), due: formatDate(invoice.dueDate), state: t.balance <= 0 ? "paid" : status === "Overdue" ? "overdue" : "open" }))} target="_blank" rel="noreferrer">
+              <span><b>{t.balance <= 0 ? "Send a thank-you" : status === "Overdue" ? "Remind them on WhatsApp" : "Tell them on WhatsApp"}</b><small>Opens with the message typed in</small></span><WhatsAppIcon />
+            </a>
           )}
           <div className="cd">
             <h3>Payments</h3>
@@ -101,8 +112,7 @@ export default async function InvoicePage({ params }: { params: { id: string } }
           <div className="cd">
             <h3>Internal</h3>
             <div className="d-row"><span>Job</span><b><Link className="link" href={`/jobs/${invoice.jobId}`}>{invoice.jobId}</Link></b></div>
-            <div className="d-row"><span>Equipment cost</span><b>{money(t.cost)}</b></div>
-            <div className="d-row"><span>Profit</span><b className="good">{money(round2(t.subtotal - t.cost))}</b></div>
+            <div className="d-row"><span>Net revenue (before tax)</span><b>{money(t.subtotal)}</b></div>
             {!invoice.cancelled && invoice.payments.length === 0 && (
               <ActionForm action={voidInvoice} submit="Cancel invoice" className="form cancel" buttonClass="btn sm danger" hidden={{ id: invoice.id }} confirm={`Cancel ${invoice.id}? Its equipment goes back into stock and the job can be invoiced again.`} />
             )}

@@ -9,6 +9,13 @@ export const createTechnician = (input: Omit<Technician, "id" | "active">) =>
   transaction((db) => {
     db.technicians.push({ id: nextId(db, "T"), ...input, active: true });
   });
+export const setTechnicianPhone = (id: string, phone: string) =>
+  transaction((db) => {
+    const technician = db.technicians.find((t) => t.id === id);
+    if (!technician) throw new UserError("This technician no longer exists.");
+    technician.phone = phone;
+    return technician.name;
+  });
 export const setTechnicianActive = (id: string, active: boolean) =>
   transaction((db) => {
     const technician = db.technicians.find((t) => t.id === id);

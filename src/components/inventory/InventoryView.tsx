@@ -23,11 +23,11 @@ const dash = (s: string) => s || "—";
 export default function InventoryView({ units, canEdit, initialStatus, initialWarranty }: { units: UnitRow[]; canEdit: boolean; initialStatus?: string; initialWarranty?: string }) {
   const finance = units.some((u) => u.money);
   const columns: Column<UnitRow>[] = [
-    { header: "Date", cell: (u) => day(u.date), sort: (u) => u.date ?? "" },
+    { header: "Date", card: "side2", cell: (u) => day(u.date), sort: (u) => u.date ?? "" },
     { header: "Invoice No", cell: (u) => dash(u.invoiceNo), sort: (u) => u.invoiceNo },
     { header: "PO", cell: (u) => dash(u.po), sort: (u) => u.po },
-    { header: "Model #", cell: (u) => <b>{dash(u.model)}</b>, sort: (u) => u.model },
-    { header: "Serial #", cell: (u) => (canEdit ? <Link className="link mono" href={`/inventory/${u.id}`}>{dash(u.serial)}</Link> : <span className="mono">{dash(u.serial)}</span>), sort: (u) => u.serial },
+    { header: "Model #", card: "title", cell: (u) => <b>{dash(u.model)}</b>, sort: (u) => u.model },
+    { header: "Serial #", card: "sub", cell: (u) => (canEdit ? <Link className="link mono" href={`/inventory/${u.id}`}>{dash(u.serial)}</Link> : <span className="mono">{dash(u.serial)}</span>), sort: (u) => u.serial },
     { header: "Customer address", cell: (u) => <span className="clamp" title={u.customerAddress}>{dash(u.customerAddress)}</span>, sort: (u) => u.customerAddress },
     { header: "Date (2)", cell: (u) => day(u.date2), sort: (u) => u.date2 ?? "" },
     { header: "Installation date", cell: (u) => day(u.installationDate), sort: (u) => u.installationDate ?? "" },
@@ -39,7 +39,7 @@ export default function InventoryView({ units, canEdit, initialStatus, initialWa
         ]
       : []),
     { header: "Warranty registration", cell: (u) => (u.warranty === "Not registered" ? <span className="warn">{u.warrantyRegistration || "Not registered"}</span> : dash(u.warrantyRegistration)), sort: (u) => u.warrantyRegistration },
-    { header: "Status", cell: (u) => <StatusPill status={u.status} />, sort: (u) => u.status },
+    { header: "Status", card: "side", cell: (u) => <StatusPill status={u.status} />, sort: (u) => u.status },
   ];
   return (
     <RecordsTable

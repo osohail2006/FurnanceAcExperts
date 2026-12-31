@@ -2,8 +2,9 @@
 import { saveCustomer } from "@/actions/customers";
 import ActionForm from "@/components/forms/ActionForm";
 import Field from "@/components/forms/Field";
-import { Section, initials } from "@/components/forms/controls";
+import { Section } from "@/components/forms/controls";
 import { formatDate } from "@/lib/dates";
+import { initials } from "@/lib/names";
 import { LEAD_SOURCES, type Customer } from "@/types";
 
 const icon = (d: string) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;

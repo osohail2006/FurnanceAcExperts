@@ -2,7 +2,7 @@
 import { useEffect } from "react";
 
 /** Records kept in this browser for "Recently viewed" in the search box. Labels only, no money. */
-export type RecentKind = "customer" | "job" | "invoice" | "unit";
+export type RecentKind = "customer" | "job" | "invoice" | "unit" | "lead";
 export type Recent = { href: string; label: string; sub?: string; kind: RecentKind; at: number };
 const KEY = "recent-items";
 const MAX = 8;

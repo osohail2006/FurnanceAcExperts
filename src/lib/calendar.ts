@@ -5,7 +5,7 @@ import { addMinutes } from "@/lib/dates";
  * Opens Google Calendar with the event filled in; needs no API keys.
  * Automatic two-way sync (Google OAuth + Calendar API) would hook into server/data/appointments.ts.
  */
-export function googleCalendarUrl(a: Appointment, customer: { name: string; phone: string; address: string }, technician: string) {
+export function googleCalendarUrl(a: Pick<Appointment, "id" | "service" | "start" | "minutes" | "notes">, customer: { name: string; phone: string; address: string }, technician: string) {
   const stamp = (dt: string) => `${dt.replace(/[-:]/g, "")}00`;
   return `https://calendar.google.com/calendar/render?${new URLSearchParams({
     action: "TEMPLATE",

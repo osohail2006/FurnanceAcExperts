@@ -205,10 +205,12 @@ export default function ActionForm({ action, submit, hidden = {}, className = "f
               <Submit label={submit} className="btn accent block" disabled={disabled} saved={saved} />
               <p className="sum-foot">
                 {draft && <span className={draftAt ? "sum-saved" : undefined}>{draftAt ? `Draft saved · ${ago(draftAt)}` : "Drafts save as you type"}</span>}
-                <span><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to save</span>
+                <span className="keys-hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to save</span>
               </p>
             </div>
           </aside>
+          {/* Phones: Save stays in reach however long the form is (CSS shows it only there). */}
+          <div className="save-bar"><Submit label={submit} className="btn accent block" disabled={disabled} saved={saved} /></div>
         </>
       ) : (
         <>
